@@ -138,8 +138,8 @@
   // Höhe an einem Punkt (aus den Höhendaten, funktioniert auch offline)
   const lon2fx = (lon, z) => (lon + 180) / 360 * 2 ** z;
   const lat2fy = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
-  async function elevAt(lng, lat) {
-    const z = DMAX, fx = lon2fx(lng, z), fy = lat2fy(lat, z);
+  async function elevAt(lng, lat, zz) {
+    const z = zz || DMAX, fx = lon2fx(lng, z), fy = lat2fy(lat, z);
     const x = Math.floor(fx), y = Math.floor(fy);
     try {
       const t = await demSource.getDemTile(z, x, y);
@@ -391,7 +391,7 @@
     try {
     map = new maplibregl.Map({
       container: 'map', style: addRuntimeSources(buildStyle()), center: view.c, zoom: view.z,
-      maxZoom: 17.5, maxPitch: 78, attributionControl: false, fadeDuration: 120, dragRotate: true,
+      maxZoom: 17.5, maxPitch: 85, attributionControl: false, fadeDuration: 120, dragRotate: true,
       canvasContextAttributes: { antialias: true },
     });
     } catch (e) {
@@ -499,13 +499,16 @@
     if (e.code === 1) { toast('Standort nicht erlaubt. iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites', 5000); stopLoc(); }
     else toast('GPS sucht noch … geh am besten ins Freie');
   }
+  const ori = { h: null, beta: null, gamma: null, t: 0 };
   function onOrient(e) {
+    if (e.beta != null) { ori.beta = e.beta; ori.gamma = e.gamma; ori.t = Date.now(); }
     let h = null;
     if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
     else if (e.absolute && e.alpha != null) h = 360 - e.alpha;
     if (h == null) return;
     compassOn = true;
     const sh = (h + (screen.orientation && screen.orientation.angle || 0)) % 360;
+    ori.h = sh;
     if (heading == null || Math.abs(((sh - heading + 540) % 360) - 180) > 2) { heading = sh; drawMe(); }
   }
   async function startCompass() {
@@ -1831,6 +1834,265 @@
   document.querySelectorAll('#layerSeg button').forEach((b) => b.onclick = () => setSat(b.dataset.l === 'sat'));
   addEventListener('offline', () => { if (satOn) { setSat(false, true); toast('Offline – zurück zur normalen Karte'); } });
 
+
+  // ---------- Gipfel-Finder (Kamera oder 3D-Panorama) ----------
+  // Liest Gipfel direkt aus den Kartenkacheln (geht offline, wenn das Gebiet gespeichert ist)
+  const td = new TextDecoder();
+  function peaksFromTile(buf, tz, tx, ty) {
+    const b = new Uint8Array(buf); let p = 0;
+    const vi = () => { let r = 0, sh = 0, c; do { c = b[p++]; r += (c & 0x7f) * 2 ** sh; sh += 7; } while (c & 0x80 && p < b.length); return r; };
+    const skip = (w) => { if (w === 0) vi(); else if (w === 1) p += 8; else if (w === 2) { const l = vi(); p += l; } else if (w === 5) p += 4; else p = b.length; };
+    const zig = (u) => (u % 2 ? -(u + 1) / 2 : u / 2);
+    const out = [];
+    while (p < b.length) {
+      const tag = vi(), f = tag >> 3, w = tag & 7;
+      if (f !== 3 || w !== 2) { skip(w); continue; }
+      const len = vi(), end = p + len;
+      let name = '', extent = 4096; const keys = [], vals = [], feats = [];
+      while (p < end) {
+        const t = vi(), ff = t >> 3, ww = t & 7;
+        if (ff === 1 && ww === 2) { const l = vi(); name = td.decode(b.subarray(p, p + l)); p += l; if (name !== 'mountain_peak') { p = end; break; } }
+        else if (ff === 2 && ww === 2) { const l = vi(); feats.push([p, p + l]); p += l; }
+        else if (ff === 3 && ww === 2) { const l = vi(); keys.push(td.decode(b.subarray(p, p + l))); p += l; }
+        else if (ff === 4 && ww === 2) {
+          const l = vi(), e = p + l; let v = null;
+          while (p < e) {
+            const t2 = vi(), f2 = t2 >> 3, w2 = t2 & 7;
+            if (f2 === 1 && w2 === 2) { const l2 = vi(); v = td.decode(b.subarray(p, p + l2)); p += l2; }
+            else if (f2 === 2) { v = new DataView(b.buffer, b.byteOffset + p, 4).getFloat32(0, true); p += 4; }
+            else if (f2 === 3) { v = new DataView(b.buffer, b.byteOffset + p, 8).getFloat64(0, true); p += 8; }
+            else if (f2 === 4 || f2 === 5) v = vi();
+            else if (f2 === 6) v = zig(vi());
+            else if (f2 === 7) v = !!vi();
+            else skip(w2);
+          }
+          vals.push(v);
+        }
+        else if (ff === 5 && ww === 0) extent = vi();
+        else skip(ww);
+      }
+      if (name !== 'mountain_peak') { p = end; continue; }
+      for (const [s0, e0] of feats) {
+        p = s0; const pr = {}; let g = null, type = 0;
+        while (p < e0) {
+          const t = vi(), ff = t >> 3, ww = t & 7;
+          if (ff === 2 && ww === 2) { const l = vi(), e = p + l; while (p < e) { const k = vi(), v = vi(); pr[keys[k]] = vals[v]; } }
+          else if (ff === 3 && ww === 0) type = vi();
+          else if (ff === 4 && ww === 2) { const l = vi(), e = p + l; const cmd = vi(); if ((cmd & 7) === 1) g = [zig(vi()), zig(vi())]; p = e; }
+          else skip(ww);
+        }
+        if (type !== 1 || !g || !(pr.class === 'peak' || pr.class === 'volcano') || !pr.name || !pr.ele) continue;
+        const n2 = 2 ** tz, lng = (tx + g[0] / extent) / n2 * 360 - 180;
+        const lat = 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * (ty + g[1] / extent) / n2));
+        out.push({ name: pr['name:de'] || pr.name_de || pr.name, ele: +pr.ele, rank: pr.rank || 99, lng, lat });
+      }
+      p = end;
+    }
+    return out;
+  }
+  const brgOf = (a, b) => {
+    const r = Math.PI / 180, y = Math.sin((b[0] - a[0]) * r) * Math.cos(b[1] * r);
+    const x = Math.cos(a[1] * r) * Math.sin(b[1] * r) - Math.sin(a[1] * r) * Math.cos(b[1] * r) * Math.cos((b[0] - a[0]) * r);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  };
+  const AR_R = 32000;
+  async function computePeaks(lng, lat, onProgress) {
+    const z = 11, dLat = AR_R / 111320, dLng = AR_R / (111320 * Math.cos(lat * Math.PI / 180));
+    const r = tileRange([lng - dLng, lat - dLat, lng + dLng, lat + dLat], z);
+    const jobs = [];
+    for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) jobs.push([x, y]);
+    const all = new Map(); let done = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (;;) {
+        const j = jobs.shift(); if (!j) return;
+        const buf = await loadTile('omt', z, j[0], j[1]);
+        if (buf && buf.byteLength) for (const pk of peaksFromTile(buf, z, j[0], j[1])) { const k = pk.name + pk.ele; if (!all.has(k)) all.set(k, pk); }
+        onProgress && onProgress(++done / (done + jobs.length));
+      }
+    }));
+    const eyeGround = await elevAt(lng, lat);
+    const eye = (eyeGround != null ? eyeGround : 1000) + 2;
+    const Rk = 2 * 6371000 / (1 - 0.13);
+    const list = [];
+    for (const pk of all.values()) {
+      const d = dist([lng, lat], [pk.lng, pk.lat]);
+      if (d < 250 || d > AR_R) continue;
+      const ang = Math.atan2(pk.ele - eye - d * d / Rk, d);
+      list.push({ ...pk, d, ang, brg: brgOf([lng, lat], [pk.lng, pk.lat]) });
+    }
+    // Sichtprüfung: liegt Gelände zwischen dir und dem Gipfel? (nah genau, fern gröber)
+    list.sort((a, b) => (a.rank - b.rank) || (a.d - b.d));
+    const cand = list.slice(0, 220).sort((a, b) => a.d - b.d);
+    const vis = [];
+    for (const pk of cand) {
+      const n = Math.min(36, Math.max(8, Math.round(pk.d / 600)));
+      let hidden = false;
+      for (let i = 1; i < n; i++) {
+        const t = i / n, dd = pk.d * t;
+        const e = await elevAt(lng + (pk.lng - lng) * t, lat + (pk.lat - lat) * t, dd > 6000 ? 9 : 11);
+        if (e == null) continue;
+        if (Math.atan2(e - eye - dd * dd / Rk, dd) > pk.ang + 0.004) { hidden = true; break; }
+      }
+      if (!hidden) vis.push(pk);
+    }
+    return { eye, peaks: vis };
+  }
+
+  const ar = { open: false, mode: 'cam', stream: null, peaks: [], eye: 0, pos: null, raf: 0, off: ls.get('bk-ar-off', 0), sH: null, sP: null, labels: [], panoBrg: null, saved: null };
+  const VFOV = 63.5; // Hochkant-Sichtfeld der iPhone-Hauptkamera (lange Seite)
+  async function arOpen() {
+    if (!map) return;
+    const p = lastPos ? [lastPos.coords.longitude, lastPos.coords.latitude] : map.getCenter().toArray();
+    ar.pos = p; ar.open = true;
+    $('ar').classList.remove('hide'); document.body.classList.add('ar-on');
+    $('arStat').textContent = lastPos ? 'Gipfel werden berechnet …' : 'Ohne GPS: Blick von der Kartenmitte';
+    startCompass();
+    if (watchId == null && 'geolocation' in navigator) { follow = false; gpsStart(); locBtn(); }
+    const camOk = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    await arMode(camOk && ar.mode === 'cam' ? 'cam' : 'pano');
+    const res = await computePeaks(p[0], p[1], (f) => { $('arStat').textContent = `Gipfel werden berechnet … ${Math.round(f * 100)} %`; });
+    if (!ar.open) return;
+    ar.peaks = res.peaks; ar.eye = res.eye;
+    $('arStat').textContent = `${res.peaks.length} Gipfel sichtbar · Standort auf ${fmtInt(res.eye - 2)} m`;
+    if (ar.mode === 'pano') arPanoCamera();
+    arLoop();
+  }
+  async function arMode(m) {
+    ar.mode = m;
+    document.querySelectorAll('#arSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+    $('ar').classList.toggle('pano', m === 'pano');
+    if (m === 'cam') {
+      try {
+        if (!ar.stream) ar.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        const v = $('arCam'); v.srcObject = ar.stream; await v.play().catch(() => {});
+        arPanoEnd();
+      } catch (e) {
+        toast('Kamera nicht erlaubt – ich zeige dir die 3D-Ansicht', 3500);
+        return arMode('pano');
+      }
+    } else {
+      arStopCam();
+      if (ori.h != null) ar.panoBrg = ori.h; else if (ar.panoBrg == null) ar.panoBrg = map.getBearing();
+      arPanoCamera();
+    }
+  }
+  function arStopCam() { if (ar.stream) { ar.stream.getTracks().forEach((t) => t.stop()); ar.stream = null; } $('arCam').srcObject = null; }
+  function arPanoCamera() {
+    if (!ar.pos) return;
+    if (!ar.saved) {
+      ar.saved = { c: map.getCenter(), z: map.getZoom(), b: map.getBearing(), p: map.getPitch(), t: is3d };
+      map.setTerrain({ source: 'terrain', exaggeration: 1 });
+      try { map.setCenterClampedToGround(false); } catch (e) { /* ältere Version */ }
+      if (map.getLayer('peaks')) map.setLayoutProperty('peaks', 'visibility', 'none');
+    }
+    // Kamera auf Augenhöhe an deinem Standort, Blick Richtung Horizont
+    try {
+      const c = map.calculateCameraOptionsFromCameraLngLatAltRotation(new maplibregl.LngLat(ar.pos[0], ar.pos[1]), (ar.eye || 1500) + 60, ar.panoBrg, 84);
+      map.jumpTo({ center: c.center, zoom: c.zoom, pitch: c.pitch, bearing: c.bearing, elevation: c.elevation });
+    } catch (e) {
+      const r = Math.PI / 180, b = ar.panoBrg * r, dd = 9000;
+      map.jumpTo({ center: [ar.pos[0] + Math.sin(b) * dd / (111320 * Math.cos(ar.pos[1] * r)), ar.pos[1] + Math.cos(b) * dd / 111320], zoom: 11.8, pitch: 74, bearing: ar.panoBrg });
+    }
+  }
+  function arPanoEnd() {
+    if (!ar.saved) return;
+    const s2 = ar.saved; ar.saved = null;
+    if (map.getLayer('peaks')) map.setLayoutProperty('peaks', 'visibility', 'visible');
+    try { map.setCenterClampedToGround(true); } catch (e) { /* */ }
+    if (!s2.t) map.setTerrain(null); else map.setTerrain({ source: 'terrain', exaggeration: 1.25 });
+    map.jumpTo({ center: s2.c, zoom: s2.z, bearing: s2.b, pitch: s2.p });
+  }
+  function arClose() {
+    ar.open = false; cancelAnimationFrame(ar.raf);
+    arStopCam(); arPanoEnd();
+    $('ar').classList.add('hide'); document.body.classList.remove('ar-on');
+    $('arLabels').innerHTML = ''; ar.labels = [];
+  }
+  const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
+  function arLoop() {
+    cancelAnimationFrame(ar.raf);
+    const frame = () => {
+      if (!ar.open) return;
+      ar.raf = requestAnimationFrame(frame);
+      const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
+      const pts = [];
+      if (ar.mode === 'cam') {
+        if (ori.h == null || ori.beta == null) { $('arHead').textContent = 'Kompass …'; return; }
+        // sanft glätten
+        const h = ori.h + ar.off, pitch = ori.beta - 90;
+        ar.sH = ar.sH == null ? h : (ar.sH + angDiff(h, ar.sH) * 0.18 + 360) % 360;
+        ar.sP = ar.sP == null ? pitch : ar.sP + (pitch - ar.sP) * 0.18;
+        const v = $('arCam'), vw = v.videoWidth || 1080, vh = v.videoHeight || 1920;
+        const vertLong = Math.max(vw, vh), sc = Math.max(W / Math.min(vw, vh), H / vertLong);
+        const f = (vertLong * sc / 2) / Math.tan(VFOV / 2 * Math.PI / 180);
+        for (const pk of ar.peaks) {
+          const db = angDiff(pk.brg, ar.sH);
+          if (Math.abs(db) > 50) continue;
+          const x = cx + f * Math.tan(db * Math.PI / 180), y = cy - f * Math.tan(pk.ang - ar.sP * Math.PI / 180);
+          if (x < -60 || x > W + 60) continue;
+          pts.push({ pk, x, y });
+        }
+        $('arHead').textContent = compassTxt(ar.sH);
+      } else {
+        for (const pk of ar.peaks) {
+          const db = angDiff(pk.brg, map.getBearing());
+          if (Math.abs(db) > 70) continue;
+          const sp = map.project([pk.lng, pk.lat]);
+          if (sp.x < -60 || sp.x > W + 60 || sp.y < -40 || sp.y > H) continue;
+          pts.push({ pk, x: sp.x, y: sp.y });
+        }
+        $('arHead').textContent = compassTxt(map.getBearing());
+      }
+      arDraw(pts);
+    };
+    frame();
+  }
+  function compassTxt(b) { const n = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((b % 360) + 360) % 360 / 45) % 8]; return `${n} ${Math.round(((b % 360) + 360) % 360)}°`; }
+  function arDraw(pts) {
+    // Wichtige und nahe Gipfel zuerst, Überlappungen nach oben stapeln
+    pts.sort((a, b) => (a.pk.rank - b.pk.rank) || (a.pk.d - b.pk.d));
+    const placed = [], box = $('arLabels');
+    while (ar.labels.length < pts.length) { const el = document.createElement('div'); el.className = 'arl'; el.innerHTML = '<div class="arc"><b></b><span></span></div><i></i>'; box.appendChild(el); ar.labels.push(el); }
+    let i = 0;
+    for (const q of pts.slice(0, 16)) {
+      const el = ar.labels[i];
+      const sub = `${fmtInt(q.pk.ele)} m · ${(q.pk.d / 1000).toLocaleString('de-DE', { maximumFractionDigits: q.pk.d < 10000 ? 1 : 0 })} km`;
+      if (el.dataset.k !== q.pk.name) { el.querySelector('b').textContent = q.pk.name; el.dataset.w = ''; el.dataset.k = q.pk.name; }
+      el.querySelector('span').textContent = sub;
+      el.style.display = 'block';
+      if (!el.dataset.w) el.dataset.w = el.querySelector('.arc').offsetWidth || 120;
+      const w = +el.dataset.w;
+      let top = q.y - 74;
+      for (let tries = 0; tries < 6; tries++) {
+        const hit = placed.find((r2) => Math.abs(r2.x - q.x) < (r2.w + w) / 2 + 6 && Math.abs(r2.top - top) < 50);
+        if (!hit) break; top = hit.top - 52;
+      }
+      if (top < 100) { el.style.display = 'none'; continue; }
+      placed.push({ x: q.x, top, w });
+      el.style.transform = `translate(${q.x.toFixed(1)}px, ${top.toFixed(1)}px)`;
+      el.querySelector('i').style.height = Math.max(8, q.y - top - 40) + 'px';
+      i++;
+    }
+    for (; i < ar.labels.length; i++) ar.labels[i].style.display = 'none';
+  }
+  // Wischen: in der Kamera zum Feinjustieren, im 3D zum Umsehen
+  (function arSwipe() {
+    let sx = null, base = 0;
+    const el = $('arLabels');
+    el.addEventListener('pointerdown', (e) => { sx = e.clientX; base = ar.mode === 'cam' ? ar.off : ar.panoBrg; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => {
+      if (sx == null) return;
+      const dx = (e.clientX - sx) / innerWidth * 40;
+      if (ar.mode === 'cam') ar.off = base - dx;
+      else { ar.panoBrg = (base - dx * 2 + 360) % 360; arPanoCamera(); }
+    });
+    el.addEventListener('pointerup', () => { sx = null; if (ar.mode === 'cam') ls.set('bk-ar-off', ar.off); });
+  })();
+  $('bAr').onclick = arOpen;
+  $('arClose').onclick = arClose;
+  document.querySelectorAll('#arSeg button').forEach((b) => b.onclick = () => arMode(b.dataset.m));
+  addEventListener('deviceorientation', () => {}, { passive: true });
+
   // ---------- Service Worker (App startet auch ohne Netz) ----------
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1840,6 +2102,6 @@
     const prof = $('profile');
     new ResizeObserver(() => drawProfile(-1)).observe(prof);
   }, 0));
-  window.__bk = { elevAt, countRegion, get map() { return map; } };
+  window.__bk = { elevAt, countRegion, computePeaks, ar, arOpen, arMode, arClose, setSat, get map() { return map; } };
   start();
 })();
