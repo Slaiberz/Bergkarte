@@ -179,7 +179,7 @@
       glyphs: 'bkf://{fontstack}/{range}',
       sky: {
         'sky-color': '#7fb7e3', 'horizon-color': '#e6eff4', 'fog-color': '#eef2f2',
-        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.75, 'atmosphere-blend': 0.6,
+        'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.45, 'fog-ground-blend': 0.9, 'atmosphere-blend': 0.45,
       },
       sources: {
         omt: { type: 'vector', tiles: ['bkv://{z}/{x}/{y}'], minzoom: 0, maxzoom: VMAX,
@@ -1939,7 +1939,9 @@
   }
 
   const ar = { open: false, mode: 'cam', stream: null, peaks: [], eye: 0, pos: null, raf: 0, off: ls.get('bk-ar-off', 0), sH: null, sP: null, labels: [], panoBrg: null, saved: null };
-  const VFOV = 63.5; // Hochkant-Sichtfeld der iPhone-Hauptkamera (lange Seite)
+  const VFOV = 63.5;
+  const PANO_HIDE = ['contour', 'contour-label', 'trail-case', 'trail', 'trail-alpine', 'ferrata', 'trail-warn', 'trail-ref', 'path-halo', 'path', 'track', 'path-name',
+    'road-case', 'road', 'road-name', 'rail', 'aerialway', 'aerialway-dots', 'aerial-name', 'building', 'regions-line', 'border4', 'huts', 'shelter', 'springs', 'sos-pts', 'water-poi', 'saddle']; // Hochkant-Sichtfeld der iPhone-Hauptkamera (lange Seite)
   async function arOpen() {
     if (!map) return;
     const p = lastPos ? [lastPos.coords.longitude, lastPos.coords.latitude] : map.getCenter().toArray();
@@ -1984,6 +1986,9 @@
       map.setTerrain({ source: 'terrain', exaggeration: 1 });
       try { map.setCenterClampedToGround(false); } catch (e) { /* ältere Version */ }
       if (map.getLayer('peaks')) map.setLayoutProperty('peaks', 'visibility', 'none');
+      // Vordergrund aufräumen: Linien wirken in Augenhöhe verzerrt
+      ar.hidden = PANO_HIDE.filter((l) => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
+      ar.hidden.forEach((l) => map.setLayoutProperty(l, 'visibility', 'none'));
     }
     // Kamera auf Augenhöhe an deinem Standort, Blick Richtung Horizont
     try {
@@ -1998,6 +2003,7 @@
     if (!ar.saved) return;
     const s2 = ar.saved; ar.saved = null;
     if (map.getLayer('peaks')) map.setLayoutProperty('peaks', 'visibility', 'visible');
+    (ar.hidden || []).forEach((l) => map.setLayoutProperty(l, 'visibility', 'visible')); ar.hidden = null;
     try { map.setCenterClampedToGround(true); } catch (e) { /* */ }
     if (!s2.t) map.setTerrain(null); else map.setTerrain({ source: 'terrain', exaggeration: 1.25 });
     map.jumpTo({ center: s2.c, zoom: s2.z, bearing: s2.b, pitch: s2.p });
@@ -2051,10 +2057,10 @@
   function arDraw(pts) {
     // Wichtige und nahe Gipfel zuerst, Überlappungen nach oben stapeln
     pts.sort((a, b) => (a.pk.rank - b.pk.rank) || (a.pk.d - b.pk.d));
-    const placed = [], box = $('arLabels');
+    const placed = [], box = $('arLabels'), minTop = $('arTop').getBoundingClientRect().bottom + 6;
     while (ar.labels.length < pts.length) { const el = document.createElement('div'); el.className = 'arl'; el.innerHTML = '<div class="arc"><b></b><span></span></div><i></i>'; box.appendChild(el); ar.labels.push(el); }
     let i = 0;
-    for (const q of pts.slice(0, 16)) {
+    for (const q of pts.slice(0, 14)) {
       const el = ar.labels[i];
       const sub = `${fmtInt(q.pk.ele)} m · ${(q.pk.d / 1000).toLocaleString('de-DE', { maximumFractionDigits: q.pk.d < 10000 ? 1 : 0 })} km`;
       if (el.dataset.k !== q.pk.name) { el.querySelector('b').textContent = q.pk.name; el.dataset.w = ''; el.dataset.k = q.pk.name; }
@@ -2067,7 +2073,7 @@
         const hit = placed.find((r2) => Math.abs(r2.x - q.x) < (r2.w + w) / 2 + 6 && Math.abs(r2.top - top) < 50);
         if (!hit) break; top = hit.top - 52;
       }
-      if (top < 100) { el.style.display = 'none'; continue; }
+      if (top < minTop) { el.style.display = 'none'; continue; }
       placed.push({ x: q.x, top, w });
       el.style.transform = `translate(${q.x.toFixed(1)}px, ${top.toFixed(1)}px)`;
       el.querySelector('i').style.height = Math.max(8, q.y - top - 40) + 'px';
