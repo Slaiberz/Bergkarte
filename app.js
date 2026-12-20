@@ -817,10 +817,11 @@
     return { top: top + 4, bottom: innerHeight - sh.top + 20, left: 28, right: 28 };
   }
   function placeFrame() {
-    const st = $('top').getBoundingClientRect().top;
+    // Rahmen unter den Knöpfen oben links beginnen lassen
+    const tb = document.querySelector('#top .col').getBoundingClientRect().bottom;
     const sh = $('sOff').getBoundingClientRect();
     const f = $('frame');
-    f.style.left = '20px'; f.style.right = '20px'; f.style.top = (st + 50) + 'px'; f.style.height = Math.max(120, sh.top - st - 66) + 'px';
+    f.style.left = '20px'; f.style.right = '20px'; f.style.top = (tb + 14) + 'px'; f.style.height = Math.max(120, sh.top - tb - 30) + 'px';
   }
   function frameBounds() {
     const f = $('frame').getBoundingClientRect(), r = map.getContainer().getBoundingClientRect();
@@ -1481,14 +1482,52 @@
       + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,freezing_level_height,cape'
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max&timezone=auto&forecast_days=3';
     try {
-      const r = await netFetch(url, null, 15000);
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      const data = { t: Date.now(), lng: tgt.lng, lat: tgt.lat, ele, label: tgt.label, j };
+      let j, src = 'Open-Meteo';
+      try {
+        const r = await netFetch(url, null, 15000);
+        if (!r.ok) throw new Error(r.status);
+        j = await r.json();
+        if (!j.hourly) throw new Error('leer');
+      } catch (e1) {
+        // Ersatzquelle, falls Open-Meteo gerade nicht antwortet: Wetterdienst Norwegen (MET)
+        j = await metWeather(tgt.lat, tgt.lng, ele); src = 'MET Norway';
+      }
+      const data = { t: Date.now(), lng: tgt.lng, lat: tgt.lat, ele, label: tgt.label, j, src };
       ls.set('bk-wx', data); renderWeather(data);
     } catch (e) {
       if (old) renderWeather(old, true); else box.innerHTML = '<div class="empty">Wetter gerade nicht erreichbar. Später nochmal probieren.</div>';
     }
+  }
+  const MET_CODE = (sym) => {
+    const s2 = String(sym || '').replace(/_(day|night|polartwilight)$/, '');
+    if (/thunder/.test(s2)) return 95;
+    return { clearsky: 0, fair: 1, partlycloudy: 2, cloudy: 3, fog: 45, lightrain: 61, rain: 63, heavyrain: 65, lightrainshowers: 80, rainshowers: 81, heavyrainshowers: 82,
+      lightsleet: 66, sleet: 66, heavysleet: 67, lightsleetshowers: 66, sleetshowers: 66, heavysleetshowers: 67, lightsnow: 71, snow: 73, heavysnow: 75,
+      lightsnowshowers: 85, snowshowers: 85, heavysnowshowers: 86 }[s2] ?? 3;
+  };
+  async function metWeather(lat, lng, ele) {
+    const r = await netFetch(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}${ele != null ? '&altitude=' + Math.round(ele) : ''}`, null, 15000);
+    if (!r.ok) throw new Error(r.status);
+    const ts = (await r.json()).properties.timeseries.filter((x) => x.data.next_1_hours).slice(0, 72);
+    const h = { time: [], temperature_2m: [], apparent_temperature: [], precipitation_probability: [], precipitation: [], weather_code: [], wind_speed_10m: [], wind_gusts_10m: [], freezing_level_height: [], cape: [] };
+    for (const x of ts) {
+      const d = x.data.instant.details, n1 = x.data.next_1_hours;
+      h.time.push(x.time); h.temperature_2m.push(d.air_temperature);
+      h.apparent_temperature.push(d.apparent_air_temperature != null ? d.apparent_air_temperature : d.air_temperature);
+      h.precipitation_probability.push(n1.details.probability_of_precipitation != null ? Math.round(n1.details.probability_of_precipitation) : null);
+      h.precipitation.push(n1.details.precipitation_amount || 0); h.weather_code.push(MET_CODE(n1.summary.symbol_code));
+      h.wind_speed_10m.push(d.wind_speed * 3.6); h.wind_gusts_10m.push(d.wind_speed_of_gust != null ? d.wind_speed_of_gust * 3.6 : null);
+      h.freezing_level_height.push(null); h.cape.push(null);
+    }
+    const days = new Map();
+    h.time.forEach((t, i) => {
+      const dt = new Date(t), k = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      const o = days.get(k) || { t: [], p: 0, codes: [] }; o.t.push(h.temperature_2m[i]); o.p += h.precipitation[i]; o.codes.push(h.weather_code[i]); days.set(k, o);
+    });
+    const dk = [...days.keys()].slice(0, 3);
+    const worst = (c) => c.slice().sort((a, b) => b - a)[Math.floor(c.length / 3)];
+    return { hourly: h, daily: { time: dk, weather_code: dk.map((k) => worst(days.get(k).codes)), temperature_2m_max: dk.map((k) => Math.max(...days.get(k).t)),
+      temperature_2m_min: dk.map((k) => Math.min(...days.get(k).t)), precipitation_sum: dk.map((k) => days.get(k).p), precipitation_probability_max: dk.map(() => null), wind_gusts_10m_max: dk.map(() => null) } };
   }
   function renderWeather(data, stale) {
     const j = data.j, h = j.hourly, box = $('wxBox');
@@ -1513,12 +1552,12 @@
     box.innerHTML = `
       ${stale ? `<p class="warn">Offline – letzter Stand von ${new Date(data.t).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
       <div class="wxnow"><div class="wxi big">${WXI[c[1]]}</div><div><b>${Math.round(h.temperature_2m[i0])}°</b><span>${esc(c[0])} · gefühlt ${Math.round(h.apparent_temperature[i0])}°</span>
-      <span>Wind ${fmtInt(h.wind_speed_10m[i0])} km/h, Böen ${fmtInt(h.wind_gusts_10m[i0])} · 0°-Grenze ${fz != null ? fmtInt(fz) + ' m' : '–'}</span></div></div>
+      <span>Wind ${fmtInt(h.wind_speed_10m[i0])} km/h${h.wind_gusts_10m[i0] != null ? ', Böen ' + fmtInt(h.wind_gusts_10m[i0]) : ''}${fz != null ? ' · 0°-Grenze ' + fmtInt(fz) + ' m' : ''}</span></div></div>
       ${warn.length ? `<div class="warns">${warn.map((w) => `<div class="wn ${w[0]}">${esc(w[1])}</div>`).join('')}</div>` : '<div class="wn g">Keine Warnungen für die nächsten 12 Std</div>'}
-      <div class="hours">${rng.map((k) => { const w2 = wx(h.weather_code[k]); return `<div class="hr"><span>${new Date(h.time[k]).getHours()} Uhr</span><div class="wxi">${WXI[w2[1]]}</div><b>${Math.round(h.temperature_2m[k])}°</b><span class="rp">${h.precipitation_probability[k] != null ? h.precipitation_probability[k] + ' %' : ''}</span><span>${fmtInt(h.wind_gusts_10m[k])}</span></div>`; }).join('')}</div>
-      <div class="hrl"><span>Regen-Wahrscheinlichkeit · Böen in km/h</span></div>
+      <div class="hours">${rng.map((k) => { const w2 = wx(h.weather_code[k]); return `<div class="hr"><span>${new Date(h.time[k]).getHours()} Uhr</span><div class="wxi">${WXI[w2[1]]}</div><b>${Math.round(h.temperature_2m[k])}°</b><span class="rp">${h.precipitation_probability[k] != null ? h.precipitation_probability[k] + ' %' : (h.precipitation[k] ? (Math.round(h.precipitation[k] * 10) / 10).toLocaleString('de-DE') + ' mm' : '')}</span><span>${fmtInt(h.wind_gusts_10m[k] != null ? h.wind_gusts_10m[k] : h.wind_speed_10m[k])}</span></div>`; }).join('')}</div>
+      <div class="hrl"><span>${h.precipitation_probability[i0] != null ? 'Regen-Wahrscheinlichkeit' : 'Niederschlag'} · ${h.wind_gusts_10m[i0] != null ? 'Böen' : 'Wind'} in km/h</span></div>
       <div class="days">${j.daily.time.map((t, k) => { const w2 = wx(j.daily.weather_code[k]); return `<div class="day"><b>${k === 0 ? 'Heute' : new Date(t).toLocaleDateString('de-DE', { weekday: 'long' })}</b><div class="wxi">${WXI[w2[1]]}</div><span class="dt">${esc(w2[0])}</span><span>${Math.round(j.daily.temperature_2m_min[k])}° / ${Math.round(j.daily.temperature_2m_max[k])}°</span><span>${j.daily.precipitation_probability_max[k] != null ? j.daily.precipitation_probability_max[k] + ' %' : ''}</span></div>`; }).join('')}</div>
-      <p class="note">Stand ${hm(new Date(data.t))} · Daten: Open-Meteo (für ${data.ele != null ? fmtInt(data.ele) + ' m' : 'diese Höhe'} umgerechnet)</p>`;
+      <p class="note">Stand ${hm(new Date(data.t))} · Daten: ${esc(data.src || 'Open-Meteo')} (für ${data.ele != null ? fmtInt(data.ele) + ' m' : 'diese Höhe'} umgerechnet)</p>`;
   }
   $('bWxRefresh').onclick = () => { wxTarget = null; loadWeather(true); };
 
