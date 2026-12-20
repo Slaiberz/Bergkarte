@@ -387,11 +387,17 @@
     }
     if (!tileTpl) $('splashTxt').textContent = 'Kein Netz – beim allerersten Start brauchst du einmal Internet.';
 
+    setTimeout(() => { const s = $('splash'); if (s && map) { s.style.opacity = 0; setTimeout(() => s.remove(), 450); } }, 8000);
+    try {
     map = new maplibregl.Map({
       container: 'map', style: addRuntimeSources(buildStyle()), center: view.c, zoom: view.z,
       maxZoom: 17.5, maxPitch: 78, attributionControl: false, fadeDuration: 120, dragRotate: true,
       canvasContextAttributes: { antialias: true },
     });
+    } catch (e) {
+      $('splashTxt').textContent = 'Die Karte kann hier nicht starten (3D-Grafik/WebGL fehlt). Öffne die App bitte in Safari auf dem iPhone.';
+      return;
+    }
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 90 }), 'bottom-left');
     map.on('styleimagemissing', () => { if (!map.hasImage('gipfel')) addIcons(map); });
