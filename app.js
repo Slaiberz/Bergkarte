@@ -494,6 +494,7 @@
       const tid = ls.get('bk-active-tour', null);
       if (tid) { const t = tours().find((x) => x.id === tid); if (t) showTour(t, false); }
       navResume(); remindOld();
+      if (ls.get('bk-news', 0) < APP_VER) setTimeout(() => setSheet('sNews'), 900);
       if (ls.get('bk-sat', false) && navigator.onLine !== false) setSat(true, true);
       if (ls.get('bk-ski', false)) setTimeout(() => setSki(true), 50);
       const at = document.querySelector('.maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show');
@@ -507,6 +508,15 @@
     map.on('move', () => { if (selecting) estimateSoon(); });
     setupTaps();
   }
+
+  // ---------- Was ist neu ----------
+  const APP_VER = 20261221;
+  function newsDone() { ls.set('bk-news', APP_VER); }
+  $('newsSki').onclick = () => { newsDone(); setSheet(null); setSki(true); if (map && map.getZoom() < 12.5) { map.flyTo({ center: [11.300, 47.190], zoom: 13.4, duration: 1200 }); setTimeout(() => toast('Beispiel: Skigebiet Axamer Lizum – tipp auf einen Lift oder eine Piste', 4500), 300); } };
+  $('newsPlan').onclick = () => { newsDone(); planOpen({}); };
+  $('newsCam').onclick = () => { newsDone(); setSheet(null); arOpen(); };
+  $('newsTrain').onclick = () => { newsDone(); setSheet('sTrain'); };
+  $('newsOk').onclick = () => { newsDone(); setSheet(null); };
 
   // ---------- Online/Offline ----------
   function netState() {
@@ -784,7 +794,7 @@
   let openSheet = null;
   function setSheet(id) {
     if (selecting && id !== 'sOff') endSelect();
-    for (const s of ['sOff', 'sTour', 'sLage', 'sMore', 'sSos', 'sSki', 'sTrain']) $(s).classList.toggle('hide', s !== id);
+    for (const s of ['sOff', 'sTour', 'sLage', 'sMore', 'sSos', 'sSki', 'sTrain', 'sNews']) $(s).classList.toggle('hide', s !== id);
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.s === id));
     openSheet = id;
     document.body.classList.toggle('sheet-open', !!id);
@@ -1019,15 +1029,15 @@
       const [kind, a, bb, cc] = job, key = keyOf(kind, a, bb, cc);
       if (kind === 'osm') {
         const hitO = await offCache.match(key);
-        if (hitO) { try { const jo = await hitO.clone().json(); if (jo && jo.v === OSM_V) return; } catch (e) { /* neu laden */ } }
+        if (hitO) { try { const jo = await hitO.clone().json(); if (jo && jo.v === OSM_V && jo.net !== undefined) return; } catch (e) { /* neu laden */ } }
         const s2 = seenCache && await seenCache.match(key);
         if (s2) {
           const buf = await s2.arrayBuffer();
-          let okV = false; try { okV = JSON.parse(new TextDecoder().decode(buf)).v === OSM_V; } catch (e) { /* */ }
+          let okV = false; try { const jj = JSON.parse(new TextDecoder().decode(buf)); okV = jj.v === OSM_V && jj.net !== undefined; } catch (e) { /* */ }
           if (okV) { await offCache.put(key, new Response(buf, { headers: { 'content-type': 'application/json' } })); bytes += buf.byteLength; return; }
         }
         $('dlTitle').textContent = 'Wegdetails werden geladen …';
-        const j = await getOsmTile(bb, cc, { target: 'off', force: true, signal });
+        const j = await getOsmTile(bb, cc, { target: 'off', force: true, signal, net: true });
         if (j) { bytes += JSON.stringify(j).length; osmTiles.set(bb + '/' + cc, j); rebuildTrails(); } else if (!signal.aborted) osmFail++;
         return;
       }
@@ -1270,7 +1280,7 @@
   })();
 
   // ---------- Wegdetails aus OpenStreetMap ----------
-  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpine_hiking: 4, demanding_alpine_hiking: 5, difficult_alpine_hiking: 6 };
   const VIS = { excellent: 0, good: 0, intermediate: 1, bad: 2, horrible: 3, no: 4 };
   const T_INFO = [
@@ -1292,8 +1302,7 @@
   const NET_H = ['', 'footway', 'track', 'steps', 'bridleway', 'cycleway', 'pedestrian', 'living_street', 'residential', 'unclassified', 'service', 'road', 'tertiary', 'secondary', 'primary'];
   function overpassQuery(b) {
     const bb = [b[1], b[0], b[3], b[2]].map((v) => v.toFixed(5)).join(',');
-    return `[out:json][timeout:180][bbox:${bb}];(way["highway"~"^(path|via_ferrata)$"];way["highway"]["sac_scale"];way["highway"]["via_ferrata_scale"];)->.w;.w out tags geom qt;rel(bw.w)["route"~"^(hiking|foot)$"];out body qt;`
-      + `(way["highway"~"^(${NET_H.slice(1).join('|')})$"]["footway"!~"^(sidewalk|crossing|traffic_island|access_aisle)$"]["service"!~"^(parking_aisle|driveway|drive-through|emergency_access)$"]["indoor"!="yes"]; - .w;)->.n;.n out tags geom qt;`
+    return `[out:json][timeout:90][bbox:${bb}];(way["highway"~"^(path|via_ferrata)$"];way["highway"]["sac_scale"];way["highway"]["via_ferrata_scale"];)->.w;.w out tags geom qt;rel(bw.w)["route"~"^(hiking|foot)$"];out body qt;`
       + `way["piste:type"]->.p;.p out tags geom qt;rel(bw.p)["route"="piste"];out body qt;`
       + `(way["aerialway"]["aerialway"!~"^(station|pylon|goods|explosive|zip_line|canopy)$"];way["railway"="funicular"];);out tags geom qt;`
       + `(way["landuse"="winter_sports"];rel["landuse"="winter_sports"];);out tags center qt;`
@@ -1326,9 +1335,39 @@
     for (const k of Object.keys(o)) if (o[k] == null || o[k] === '' || o[k] === 0) delete o[k];
     return o;
   }
+  function netQuery(b) {
+    const bb = [b[1], b[0], b[3], b[2]].map((v) => v.toFixed(5)).join(',');
+    return `[out:json][timeout:120][bbox:${bb}];(way["highway"~"^(path|via_ferrata)$"];way["highway"]["sac_scale"];way["highway"]["via_ferrata_scale"];)->.w;`
+      + `(way["highway"~"^(${NET_H.slice(1).join('|')})$"]["footway"!~"^(sidewalk|crossing|traffic_island|access_aisle)$"]["service"!~"^(parking_aisle|driveway|drive-through|emergency_access)$"]["indoor"!="yes"]; - .w;);out tags geom qt;`;
+  }
+  // Mehrere Server: antwortet einer nicht schnell, wird parallel der nächste gefragt – die erste gute Antwort zählt
+  function overpassFetch(q, signal, maxMs = 90000) {
+    const body = 'data=' + encodeURIComponent(q);
+    return new Promise((resolve) => {
+      const ctrls = []; let pending = 0, done = false, idx = 0, timer = null;
+      const finish = (v) => { if (done) return; done = true; clearTimeout(timer); ctrls.forEach((c) => c.abort()); resolve(v); };
+      if (signal) signal.addEventListener('abort', () => finish(null));
+      const next = () => {
+        clearTimeout(timer);
+        if (done) return;
+        if (idx >= OVERPASS.length || (signal && signal.aborted)) { if (!pending) finish(null); return; }
+        const ep = OVERPASS[idx++], ac = new AbortController(); ctrls.push(ac); pending++;
+        netFetch(ep, ac.signal, maxMs, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+          .then(async (r) => {
+            if (!r.ok) throw new Error(r.status);
+            const j = await r.json();
+            if (!j || !Array.isArray(j.elements) || (j.remark && /error|timed out|out of memory/i.test(j.remark))) throw new Error('leer');
+            finish(j);
+          })
+          .catch(() => { pending--; if (!done) next(); });
+        timer = setTimeout(next, 12000);
+      };
+      next();
+    });
+  }
   const PISTE_T = { downhill: 'd', nordic: 'n', skitour: 's', sled: 'r', hike: 'h', connection: 'c', snow_park: 'p', sleigh: 'r', ski_jump: 'x', ski_jump_landing: 'x', playground: 'p' };
   const PISTE_D = { novice: 1, easy: 2, intermediate: 3, advanced: 4, expert: 5, freeride: 6, extreme: 7 };
-  function compactOsm(j) {
+  function compactOsm(j, withNet) {
     const els = (j && j.elements) || [];
     const wayRoutes = new Map(), pisteRel = new Map();
     for (const r of els) {
@@ -1399,38 +1438,48 @@
         pois.push(o);
       }
     }
-    return { v: OSM_V, d: Date.now(), ways, pois, net, ski: { p: pistes, l: lifts, a: areas } };
+    const out = { v: OSM_V, d: Date.now(), ways, pois, ski: { p: pistes, l: lifts, a: areas } };
+    if (withNet) out.net = net;
+    return out;
   }
 
   const osmTiles = new Map(), osmFailed = new Map();
+  let osmLastFail = 0, osmRetryT = 0;
   let osmBusy = 0;
   async function getOsmTile(x, y, opts = {}) {
     const key = keyOf('osm', OZ, x, y);
     await ready;
-    let old = null;
+    let old = null, base = null;
     if (!opts.force) {
       const hit = await cached(key);
-      if (hit) { try { const j = await hit.json(); if (j && j.ways) { if (j.v === OSM_V || navigator.onLine === false || opts.cacheOnly) return j; old = j; } } catch (e) { /* kaputt → neu laden */ } }
+      if (hit) {
+        try {
+          const j = await hit.json();
+          if (j && j.ways) {
+            if (opts.cacheOnly || navigator.onLine === false) return j;
+            if (j.v === OSM_V) { if (!opts.net || j.net !== undefined) return j; base = j; } else old = j;
+          }
+        } catch (e) { /* kaputt → neu laden */ }
+      }
     }
-    if (opts.cacheOnly) return null;
-    if (old && !opts.target) { try { if (offCache && await offCache.match(key)) opts = { ...opts, target: 'off' }; } catch (e) { /* */ } }
-    if (navigator.onLine === false) return null;
-    const body = 'data=' + encodeURIComponent(overpassQuery(tileBbox(x, y, OZ)));
+    if (opts.cacheOnly || navigator.onLine === false) return null;
+    if (!opts.target) { try { if (offCache && await offCache.match(key)) opts = { ...opts, target: 'off' }; } catch (e) { /* */ } }
+    const bb = tileBbox(x, y, OZ);
     await ovAcquire();
     try {
-    for (const ep of OVERPASS) {
-      if (opts.signal && opts.signal.aborted) return null;
-      try {
-        const r = await netFetch(ep, opts.signal, 60000, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-        if (!r.ok) continue;
-        const j = compactOsm(await r.json());
-        const cache = opts.target === 'off' ? offCache : seenCache;
-        if (cache) { try { await cache.put(key, new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } })); } catch (e) { /* voll */ } }
-        return j;
-      } catch (e) { if (opts.signal && opts.signal.aborted) return null; }
-    }
+      if (!base) {
+        const r = await overpassFetch(overpassQuery(bb), opts.signal);
+        if (!r) return old;
+        base = compactOsm(r, false);
+      }
+      if (opts.net && base.net === undefined) {
+        const n = await overpassFetch(netQuery(bb), opts.signal, 120000);
+        if (n) base.net = compactOsm(n, true).net;
+      }
     } finally { ovRelease(); }
-    return old;
+    const cache = opts.target === 'off' ? offCache : seenCache;
+    if (cache) { try { await cache.put(key, new Response(JSON.stringify(base), { headers: { 'content-type': 'application/json' } })); } catch (e) { /* voll */ } }
+    return base;
   }
   // Der Wegdaten-Server erlaubt nur wenige Anfragen gleichzeitig
   let ovSlots = 0; const ovWait = [];
@@ -1438,6 +1487,8 @@
   function ovRelease() { ovSlots--; const n = ovWait.shift(); if (n) n(); }
   function osmStatus() {
     const on = navigator.onLine !== false;
+    const sl = document.querySelector('#skiLeg b');
+    if (sl) sl.textContent = osmBusy ? 'Pisten laden …' : Date.now() - osmLastFail < 30000 ? 'Server langsam – neuer Versuch gleich' : 'Pisten & Lifte';
     $('netTxt').textContent = (on ? 'Online' : 'Offline') + (osmBusy ? ' · Wegdaten …' : '');
   }
   async function loadOsmForView() {
@@ -1451,12 +1502,12 @@
       const k = x + '/' + y;
       if (osmTiles.has(k)) continue;
       const fail = osmFailed.get(k);
-      if (fail && Date.now() - fail < 120000) continue;
+      if (fail && Date.now() - fail < 30000) continue;
       osmTiles.set(k, null);
       osmBusy++; osmStatus();
       getOsmTile(x, y).then((j) => {
         if (j) { osmTiles.set(k, j); rebuildTrails(); }
-        else { osmTiles.delete(k); osmFailed.set(k, Date.now()); }
+        else { osmTiles.delete(k); osmFailed.set(k, Date.now()); osmLastFail = Date.now(); clearTimeout(osmRetryT); osmRetryT = setTimeout(loadOsmForView, 31000); }
       }).finally(() => { osmBusy--; osmStatus(); });
     }
     // Speicher schonen: weit entfernte Kacheln vergessen
@@ -2176,7 +2227,6 @@
       if (!(l in skiOrig)) skiOrig[l] = map.getPaintProperty(l, k);
       map.setPaintProperty(l, k, on ? v : skiOrig[l]);
     }
-    try { map.setLayerZoomRange('aerialway', 10, on ? 12.5 : 24); } catch (e) { /* */ }
     $('bSki').classList.toggle('on', on);
     miniSync();
     $('skiLeg').classList.toggle('hide', !on);
@@ -2543,7 +2593,7 @@
     await Promise.all(all.map(async (k) => {
       const [x, y] = k.split('/').map(Number);
       let j = osmTiles.get(k);
-      if (!j || j.v !== OSM_V) j = await getOsmTile(x, y);
+      if (!j || j.v !== OSM_V || j.net === undefined) j = await getOsmTile(x, y, { net: true });
       if (j) { tiles.push(j); if (!osmTiles.get(k)) { osmTiles.set(k, j); rebuildTrails(); } } else missing++;
     }));
     let w = 180, s2 = 90, e = -180, n = -90;
@@ -2939,28 +2989,22 @@
     if (tr.busy) return; tr.busy = true;
     $('trainStat').textContent = 'Suche Trainingsorte …'; $('trainList').innerHTML = '';
     const a = `(around:${tr.r * 1000},${c[1].toFixed(5)},${c[0].toFixed(5)})`;
-    const body = 'data=' + encodeURIComponent(`[out:json][timeout:90];(${CLB_Q(a)});out tags center qt;`);
     let items = null;
     await ovAcquire();
-    try {
-      for (const ep of OVERPASS) {
-        try {
-          const r = await netFetch(ep, null, 95000, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-          if (!r.ok) continue;
-          const j = await r.json(); items = [];
-          const seen = new Set();
-          for (const e of j.elements || []) {
-            const t = e.tags || {}, ct = clbCat(t); if (!ct) continue;
-            const x = e.lon != null ? e.lon : e.center && e.center.lon, y = e.lat != null ? e.lat : e.center && e.center.lat; if (x == null) continue;
-            const key = ct + (t.name || '') + (t.name ? '' : x.toFixed(3) + y.toFixed(3)); if (seen.has(key)) continue; seen.add(key);
-            const o = { k: 'clb', x: +x.toFixed(5), y: +y.toFixed(5), name: t.name || '', web: t.website || t['contact:website'] || t.url, oh: t.opening_hours, phone: t.phone || t['contact:phone'], ...clbPick(t) };
-            for (const kk of Object.keys(o)) if (o[kk] == null) delete o[kk];
-            items.push(o);
-          }
-          break;
-        } catch (e) { /* nächster Server */ }
+    let j = null;
+    try { j = await overpassFetch(`[out:json][timeout:90];(${CLB_Q(a)});out tags center qt;`, null, 95000); } finally { ovRelease(); tr.busy = false; }
+    if (j) {
+      items = [];
+      const seen = new Set();
+      for (const e of j.elements || []) {
+        const t = e.tags || {}, ct = clbCat(t); if (!ct) continue;
+        const x = e.lon != null ? e.lon : e.center && e.center.lon, y = e.lat != null ? e.lat : e.center && e.center.lat; if (x == null) continue;
+        const key = ct + (t.name || '') + (t.name ? '' : x.toFixed(3) + y.toFixed(3)); if (seen.has(key)) continue; seen.add(key);
+        const o = { k: 'clb', x: +x.toFixed(5), y: +y.toFixed(5), name: t.name || '', web: t.website || t['contact:website'] || t.url, oh: t.opening_hours, phone: t.phone || t['contact:phone'], ...clbPick(t) };
+        for (const kk of Object.keys(o)) if (o[kk] == null) delete o[kk];
+        items.push(o);
       }
-    } finally { ovRelease(); tr.busy = false; }
+    }
     if (!items) { tr.list = cache ? cache.items : []; $('trainStat').textContent = 'Server gerade nicht erreichbar' + (cache ? ' – zeige die letzte Suche' : ''); renderTrain(true); return; }
     tr.list = items; rebuildTrails();
     ls.set('bk-train', { c, r: tr.r, t: Date.now(), items: items.slice(0, 600) });
@@ -3470,7 +3514,18 @@
 
   // ---------- Service Worker (App startet auch ohne Netz) ----------
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Neue Version automatisch laden (die App speichert sich selbst für offline)
+    const hadCtl = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtl || reloading) return;
+      const go = () => { reloading = true; location.reload(); };
+      if (!downloading && !nav && !ar.open) go();
+      else toast('Neue Version da – sie startet beim nächsten Öffnen', 4000);
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
   }
 
   window.addEventListener('load', () => setTimeout(() => {
