@@ -163,6 +163,59 @@
   const R = ['Noto Sans Regular'], B = ['Noto Sans Bold'], I = ['Noto Sans Italic'];
   const iz = (pairs) => ['interpolate', ['exponential', 1.5], ['zoom'], ...pairs];
 
+  // Pistenfarben: Blau leicht, Rot mittel, Schwarz schwer, Orange Skiroute
+  const PISTE_COL = ['match', ['get', 't'],
+    ['d', 'c', 'o', 'p'], ['match', ['get', 'df'], 1, '#2e9e4f', 2, '#1f6fd1', 3, '#d62d20', 4, '#151515', 5, '#151515', 6, '#f08a00', 7, '#7b1fa2', '#5f6f7e'],
+    's', '#11946a', 'r', '#8d5a2b', 'n', '#0f9fc0', 'h', '#c7341f', '#5f6f7e'];
+  const SKI_DOWN = ['in', ['get', 't'], ['literal', ['d', 'c', 'o', 'p']]];
+  const NOT_AREA = ['!=', ['get', 'ar'], 1];
+  const IS_P = ['==', ['get', 'k'], 'p'], IS_L = ['==', ['get', 'k'], 'l'];
+  const HIDDEN = { visibility: 'none' };
+  function skiLayers() {
+    const L = (o) => ({ source: 'ski', ...o, layout: { ...HIDDEN, ...(o.layout || {}) } });
+    return [
+      L({ id: 'ski-area', type: 'fill', filter: ['all', IS_P, ['==', ['get', 'ar'], 1]], paint: { 'fill-color': PISTE_COL, 'fill-opacity': 0.14 } }),
+      L({ id: 'ski-case', type: 'line', minzoom: 10, filter: ['all', IS_P, NOT_AREA, SKI_DOWN, ['<', ['get', 'df'], 6]], layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': iz([10, 3, 16, 10]), 'line-opacity': 0.9 } }),
+      L({ id: 'ski-piste', type: 'line', minzoom: 10, filter: ['all', IS_P, NOT_AREA, SKI_DOWN, ['<', ['get', 'df'], 6]], layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': PISTE_COL, 'line-width': iz([10, 1.6, 16, 5.5]) } }),
+      L({ id: 'ski-route', type: 'line', minzoom: 10, filter: ['all', IS_P, NOT_AREA, SKI_DOWN, ['>=', ['get', 'df'], 6]],
+        paint: { 'line-color': PISTE_COL, 'line-width': iz([10, 1.5, 16, 4.5]), 'line-dasharray': [2, 1.1] } }),
+      L({ id: 'ski-tour', type: 'line', minzoom: 11, filter: ['all', IS_P, NOT_AREA, ['==', ['get', 't'], 's']], layout: { 'line-cap': 'round' },
+        paint: { 'line-color': PISTE_COL, 'line-width': iz([11, 1.6, 16, 4]), 'line-dasharray': [0.1, 1.9] } }),
+      L({ id: 'ski-sled', type: 'line', minzoom: 11, filter: ['all', IS_P, NOT_AREA, ['==', ['get', 't'], 'r']],
+        paint: { 'line-color': PISTE_COL, 'line-width': iz([11, 1.5, 16, 4]), 'line-dasharray': [3, 1, 0.8, 1] } }),
+      L({ id: 'ski-nordic', type: 'line', minzoom: 11, filter: ['all', IS_P, NOT_AREA, ['==', ['get', 't'], 'n']],
+        paint: { 'line-color': PISTE_COL, 'line-width': iz([11, 1.4, 16, 3.5]), 'line-dasharray': [2.5, 1.4] } }),
+      L({ id: 'ski-hike', type: 'line', minzoom: 12, filter: ['all', IS_P, NOT_AREA, ['==', ['get', 't'], 'h']], layout: { 'line-cap': 'round' },
+        paint: { 'line-color': PISTE_COL, 'line-width': iz([12, 1.4, 16, 3.2]), 'line-dasharray': [0.1, 2.2], 'line-opacity': 0.85 } }),
+      L({ id: 'ski-lift-case', type: 'line', minzoom: 10, filter: IS_L, layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': iz([10, 3, 16, 7]), 'line-opacity': 0.9 } }),
+      L({ id: 'ski-lift', type: 'line', minzoom: 10, filter: IS_L, layout: { 'line-cap': 'round' }, paint: { 'line-color': '#161616', 'line-width': iz([10, 1.3, 16, 2.6]) } }),
+      L({ id: 'ski-lift-arrow', type: 'symbol', minzoom: 12.5, filter: IS_L,
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': 'pfeil', 'icon-size': 0.5, 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } }),
+      L({ id: 'ski-hit', type: 'line', minzoom: 11, filter: NOT_AREA, paint: { 'line-color': '#000', 'line-opacity': 0.01, 'line-width': 18 } }),
+    ];
+  }
+  function skiLabels() {
+    const L = (o) => ({ ...o, layout: { ...HIDDEN, ...(o.layout || {}) } });
+    return [
+      L({ id: 'ski-stn', type: 'circle', source: 'skipts', minzoom: 12, filter: ['==', ['get', 'k'], 'stn'],
+        paint: { 'circle-radius': iz([12, 3, 16, 6]), 'circle-color': '#ffffff', 'circle-stroke-color': '#161616', 'circle-stroke-width': 2 } }),
+      L({ id: 'ski-ref', type: 'symbol', source: 'ski', minzoom: 12.5, filter: ['all', IS_P, NOT_AREA, ['!=', ['get', 'r'], '']],
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 360, 'text-field': ['get', 'r'], 'text-font': B, 'text-size': 10.5, 'text-rotation-alignment': 'viewport', 'text-keep-upright': true },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': PISTE_COL, 'text-halo-width': 3 } }),
+      L({ id: 'ski-lift-name', type: 'symbol', source: 'ski', minzoom: 12.5, filter: ['all', IS_L, ['!=', ['get', 'n'], '']],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': B, 'text-size': 11, 'text-offset': [0, -0.95], 'symbol-spacing': 320, 'text-max-angle': 30 },
+        paint: { 'text-color': '#161616', 'text-halo-color': COL.halo, 'text-halo-width': 1.6 } }),
+      L({ id: 'ski-name', type: 'symbol', source: 'ski', minzoom: 14, filter: ['all', IS_P, NOT_AREA, ['!=', ['get', 'n'], '']],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': I, 'text-size': 10.5, 'text-offset': [0, 1], 'symbol-spacing': 500, 'text-max-angle': 30 },
+        paint: { 'text-color': PISTE_COL, 'text-halo-color': COL.halo, 'text-halo-width': 1.5 } }),
+      L({ id: 'ski-areaname', type: 'symbol', source: 'skipts', maxzoom: 14.5, filter: ['==', ['get', 'k'], 'a'],
+        layout: { 'text-field': ['get', 'n'], 'text-font': B, 'text-size': iz([9, 11, 14, 14]), 'text-transform': 'uppercase', 'text-letter-spacing': 0.06, 'text-max-width': 9, 'symbol-sort-key': 0 },
+        paint: { 'text-color': '#1f5fb0', 'text-halo-color': COL.halo, 'text-halo-width': 2 } }),
+    ];
+  }
+
   function buildStyle() {
     const contourUrl = demSource.contourProtocolUrl({
       multiplier: 1,
@@ -256,6 +309,7 @@
         { id: 'trail-hit', type: 'line', source: 'trails', minzoom: 12, paint: { 'line-color': '#000', 'line-opacity': 0.01, 'line-width': 16 } },
         { id: 'trail-warn', type: 'symbol', source: 'trails', minzoom: 14, filter: ['>=', ['get', 'v'], 2],
           layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'icon-image': 'warn', 'icon-size': 0.5, 'icon-allow-overlap': false } },
+        ...skiLayers(),
         { id: 'regions-line', type: 'line', source: 'regions', paint: { 'line-color': ACC, 'line-width': 2, 'line-opacity': 0.75, 'line-dasharray': [2, 1.5] } },
 
         { id: 'contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['==', ['get', 'level'], 1],
@@ -281,9 +335,14 @@
         { id: 'trail-ref', type: 'symbol', source: 'trails', minzoom: 13.5, filter: ['!=', ['get', 'r'], ''],
           layout: { 'symbol-placement': 'line', 'symbol-spacing': 400, 'text-field': ['get', 'r'], 'text-font': B, 'text-size': 10, 'text-rotation-alignment': 'viewport', 'text-keep-upright': true },
           paint: { 'text-color': '#fff', 'text-halo-color': ['match', ['get', 's'], 1, '#1f6fd1', 2, '#d62d20', 3, '#151515', 4, '#151515', 0, '#c7341f', '#7b1fa2'], 'text-halo-width': 2.6 } },
+        ...skiLabels(),
         { id: 'springs', type: 'symbol', source: 'osmpois', minzoom: 13, filter: ['==', ['get', 'k'], 'spring'],
           layout: { 'icon-image': 'quelle', 'icon-size': 0.5, 'text-field': ['step', ['zoom'], '', 15, ['get', 'name']], 'text-font': I, 'text-size': 10, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true },
           paint: { 'text-color': '#2f6f9e', 'text-halo-color': COL.halo, 'text-halo-width': 1.2 } },
+        { id: 'clb', type: 'symbol', source: 'osmpois', minzoom: 11.5, filter: ['==', ['get', 'k'], 'clb'],
+          layout: { 'icon-image': ['match', ['get', 'ct'], 'ice', 'kl-eis', 'dry', 'kl-eis', 'gym', 'kl-halle', 'wall', 'kl-halle', 'ferrata', 'kl-steig', 'kl-fels'], 'icon-size': 0.5, 'icon-allow-overlap': false,
+            'text-field': ['step', ['zoom'], '', 14, ['get', 'name']], 'text-font': B, 'text-size': 10.5, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
+          paint: { 'text-color': '#5a2d82', 'text-halo-color': COL.halo, 'text-halo-width': 1.4 } },
         { id: 'sos-pts', type: 'symbol', source: 'osmpois', minzoom: 12, filter: ['==', ['get', 'k'], 'sos'],
           layout: { 'icon-image': 'notruf', 'icon-size': 0.5, 'icon-allow-overlap': true } },
         { id: 'huts', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 10,
@@ -307,13 +366,19 @@
 
         // Tour + Standort (Quellen kommen nach dem Laden dazu)
         { id: 'trk-case', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': iz([8, 5, 16, 10]), 'line-opacity': 0.9 } },
-        { id: 'trk', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ACC, 'line-width': iz([8, 3, 16, 6]) } },
+        { id: 'trk', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'col'], ACC], 'line-width': iz([8, 3, 16, 6]) } },
         { id: 'trk-pts', type: 'circle', source: 'trackpts', paint: { 'circle-radius': 7, 'circle-color': ['match', ['get', 't'], 'start', '#1e9e5a', 'end', '#222', '#fff'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } },
         { id: 'trk-wpt', type: 'symbol', source: 'trackpts', filter: ['==', ['get', 't'], 'wpt'],
           layout: { 'text-field': ['get', 'name'], 'text-font': B, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
           paint: { 'text-color': '#c13d0d', 'text-halo-color': COL.halo, 'text-halo-width': 1.5 } },
         { id: 'spur', type: 'line', source: 'spur', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f86d6', 'line-width': 3, 'line-dasharray': [1, 1.6] } },
         { id: 'spur-pts', type: 'circle', source: 'spurpts', paint: { 'circle-radius': 4, 'circle-color': '#2f86d6', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } },
+        { id: 'plan-glow', type: 'line', source: 'plan', filter: ['all', ['!=', ['get', 'm'], 'l'], ['to-boolean', ['get', 'col']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ACC, 'line-width': iz([8, 10, 16, 18]), 'line-opacity': 0.45, 'line-blur': 2 } },
+        { id: 'plan-case', type: 'line', source: 'plan', filter: ['!=', ['get', 'm'], 'l'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': iz([8, 6, 16, 11]), 'line-opacity': 0.95 } },
+        { id: 'plan', type: 'line', source: 'plan', filter: ['!=', ['get', 'm'], 'l'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'col'], ACC], 'line-width': iz([8, 3.5, 16, 6.5]) } },
+        { id: 'plan-line', type: 'line', source: 'plan', filter: ['==', ['get', 'm'], 'l'], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'col'], ACC], 'line-width': iz([8, 2.5, 16, 4.5]), 'line-dasharray': [1.2, 1.4] } },
+        { id: 'plan-arrow', type: 'symbol', source: 'plan', minzoom: 11,
+          layout: { 'symbol-placement': 'line', 'symbol-spacing': 110, 'icon-image': 'pfeilw', 'icon-size': 0.42, 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
         { id: 'cursor', type: 'circle', source: 'cursor', paint: { 'circle-radius': 8, 'circle-color': ACC, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } },
         { id: 'me-acc', type: 'fill', source: 'meacc', paint: { 'fill-color': '#2f86d6', 'fill-opacity': 0.14 } },
         { id: 'me-acc-line', type: 'line', source: 'meacc', paint: { 'line-color': '#2f86d6', 'line-opacity': 0.5, 'line-width': 1 } },
@@ -325,8 +390,15 @@
   }
 
   const EMPTY = { type: 'FeatureCollection', features: [] };
+  const srcData = {};
+  let mini = null;
+  function setSrc(id, data) {
+    srcData[id] = data;
+    if (map && map.getSource(id)) map.getSource(id).setData(data);
+    if (mini && mini.getSource(id)) mini.getSource(id).setData(data);
+  }
   function addRuntimeSources(style) {
-    for (const id of ['track', 'trackpts', 'cursor', 'me', 'meacc', 'regions', 'trails', 'osmpois', 'spur', 'spurpts']) style.sources[id] = { type: 'geojson', data: EMPTY };
+    for (const id of ['track', 'trackpts', 'cursor', 'me', 'meacc', 'regions', 'trails', 'osmpois', 'spur', 'spurpts', 'ski', 'skipts', 'plan']) style.sources[id] = { type: 'geojson', data: EMPTY };
     style.sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: DMAX };
     return style;
   }
@@ -338,6 +410,7 @@
     return g.getImageData(0, 0, size, size);
   }
   function addIcons(map) {
+    if (map.hasImage('gipfel')) return;
     map.addImage('gipfel', icon(36, (g, s) => {
       g.beginPath(); g.moveTo(s / 2, 5); g.lineTo(s - 5, s - 7); g.lineTo(5, s - 7); g.closePath();
       g.fillStyle = COL.peak; g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); g.fill();
@@ -364,6 +437,19 @@
     map.addImage('notruf', icon(30, (g, s) => {
       g.fillStyle = '#d61f1f'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.roundRect ? g.roundRect(3, 3, s - 6, s - 6, 5) : g.rect(3, 3, s - 6, s - 6); g.fill(); g.stroke();
       g.fillStyle = '#fff'; g.fillRect(s / 2 - 2.5, 8, 5, s - 16); g.fillRect(8, s / 2 - 2.5, s - 16, 5);
+    }), { pixelRatio: 1 });
+    const kl = (bg, draw) => icon(34, (g, s) => { g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2.5, 0, 7); g.fillStyle = bg; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill(); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; draw(g, s); });
+    map.addImage('kl-fels', kl('#6b3fa0', (g) => { g.beginPath(); g.moveTo(9, 24); g.lineTo(14, 11); g.lineTo(18, 17); g.lineTo(21, 9); g.lineTo(26, 24); g.closePath(); g.fill(); }), { pixelRatio: 1 });
+    map.addImage('kl-halle', kl('#6b3fa0', (g) => { g.beginPath(); g.moveTo(9, 25); g.lineTo(9, 14); g.lineTo(17, 8); g.lineTo(25, 14); g.lineTo(25, 25); g.stroke(); for (const [x, y] of [[14, 15], [20, 18], [15, 21]]) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); } }), { pixelRatio: 1 });
+    map.addImage('kl-eis', kl('#1f7fc4', (g) => { g.beginPath(); g.moveTo(11, 9); g.lineTo(23, 25); g.moveTo(23, 9); g.lineTo(11, 25); g.stroke(); g.beginPath(); g.moveTo(9, 11); g.lineTo(13, 8); g.moveTo(25, 11); g.lineTo(21, 8); g.stroke(); }), { pixelRatio: 1 });
+    map.addImage('kl-steig', kl('#7b1fa2', (g) => { g.beginPath(); g.moveTo(10, 25); g.lineTo(13, 19); g.lineTo(17, 17); g.lineTo(20, 12); g.lineTo(25, 9); g.stroke(); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(11, 22); g.lineTo(24, 12); g.stroke(); }), { pixelRatio: 1 });
+    map.addImage('pfeil', icon(28, (g, s) => {
+      g.beginPath(); g.moveTo(7, 6); g.lineTo(21, 14); g.lineTo(7, 22); g.lineTo(10, 14); g.closePath();
+      g.fillStyle = '#161616'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.stroke(); g.fill();
+    }), { pixelRatio: 1 });
+    map.addImage('pfeilw', icon(28, (g, s) => {
+      g.beginPath(); g.moveTo(8, 7); g.lineTo(20, 14); g.lineTo(8, 21); g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke();
+      g.lineWidth = 3.2; g.strokeStyle = '#fff'; g.stroke();
     }), { pixelRatio: 1 });
     map.addImage('kegel', icon(120, (g, s) => {
       const grd = g.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
@@ -409,6 +495,7 @@
       if (tid) { const t = tours().find((x) => x.id === tid); if (t) showTour(t, false); }
       navResume(); remindOld();
       if (ls.get('bk-sat', false) && navigator.onLine !== false) setSat(true, true);
+      if (ls.get('bk-ski', false)) setTimeout(() => setSki(true), 50);
       const at = document.querySelector('.maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show');
       setTimeout(() => { $('splash').style.opacity = 0; setTimeout(() => $('splash').remove(), 450); }, 250);
     });
@@ -461,10 +548,11 @@
     if (!map || !lastPos || !map.getSource('me')) return;
     const { longitude: lng, latitude: lat, accuracy } = lastPos.coords;
     const props = {}; if (heading != null) props.h = heading;
-    map.getSource('me').setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: props });
-    map.getSource('meacc').setData(circlePoly(lng, lat, Math.min(accuracy || 0, 2000)));
+    setSrc('me', { type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: props });
+    setSrc('meacc', circlePoly(lng, lat, Math.min(accuracy || 0, 2000)));
   }
   let hudSeq = 0;
+  const skiDay = ls.get('bk-skiday', { d: '', max: 0 });
   async function updateHud() {
     if (!lastPos) return;
     const c = lastPos.coords, seq = ++hudSeq;
@@ -478,7 +566,14 @@
     if (gps != null && dem != null) parts.push('Karte ' + fmtInt(dem) + ' m');
     $('hudSub').textContent = parts.join(' · ');
     $('hudSub').title = '';
-    const sub2 = `±${fmtInt(c.accuracy)} m · ${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}`;
+    let sub2 = `±${fmtInt(c.accuracy)} m · ${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}`;
+    if (skiOn && c.speed != null && isFinite(c.speed)) {
+      const kmh = c.speed * 3.6, day = new Date().toDateString();
+      if (skiDay.d !== day) { skiDay.d = day; skiDay.max = 0; }
+      if (c.accuracy < 30 && kmh < 150) skiDay.max = Math.max(skiDay.max, kmh);
+      ls.set('bk-skiday', skiDay);
+      sub2 = `${Math.round(kmh)} km/h · heute max. ${Math.round(skiDay.max)} km/h`;
+    }
     $('hudSub').innerHTML = esc(parts.join(' · ')) + '<br>' + esc(sub2);
   }
   function onPos(p) {
@@ -489,6 +584,7 @@
     if (first) updateSun();
     if (openSheet === 'sSos') renderSos();
     if (nav) navUpdate(p);
+    if (ar.open) arPosUpdate(p);
     if (follow && map) {
       const ll = [p.coords.longitude, p.coords.latitude];
       if (first) map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 14.5), duration: 1200 });
@@ -511,14 +607,17 @@
     ori.h = sh;
     if (heading == null || Math.abs(((sh - heading + 540) % 360) - 180) > 2) { heading = sh; drawMe(); }
   }
+  let compassAsked = false;
   async function startCompass() {
+    // Lauscher immer anmelden – ohne Erlaubnis kommen einfach keine Werte
+    removeEventListener('deviceorientationabsolute', onOrient); removeEventListener('deviceorientation', onOrient);
+    addEventListener('deviceorientationabsolute', onOrient);
+    addEventListener('deviceorientation', onOrient);
     try {
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (!compassAsked && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         const r = await DeviceOrientationEvent.requestPermission();
-        if (r !== 'granted') return;
+        if (r === 'granted') compassAsked = true;
       }
-      addEventListener('deviceorientationabsolute', onOrient);
-      addEventListener('deviceorientation', onOrient);
     } catch (e) { /* kein Kompass */ }
   }
   let gpsTimer = null;
@@ -539,7 +638,7 @@
     if (watchId != null && watchId >= 0) navigator.geolocation.clearWatch(watchId);
     clearInterval(gpsTimer); gpsTimer = null;
     watchId = null; follow = false; lastPos = null; heading = null;
-    if (map && map.getSource('me')) { map.getSource('me').setData(EMPTY); map.getSource('meacc').setData(EMPTY); }
+    if (map && map.getSource('me')) { setSrc('me', EMPTY); setSrc('meacc', EMPTY); }
     $('hud').classList.add('hide'); locBtn();
   }
   $('bLoc').onclick = () => {
@@ -566,7 +665,7 @@
     const h = await elevAt(ll.lng, ll.lat);
     const p = popup;
     if (!p) return;
-    p.setHTML(`<b>${h != null ? fmtInt(h) + ' m' : 'Keine Höhendaten'}</b><small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small>${lastPos ? `<small>${fmtDist(dist([lastPos.coords.longitude, lastPos.coords.latitude], [ll.lng, ll.lat]))} von dir</small>` : ''}<button class="btn sm pbtn" data-wx="${ll.lng},${ll.lat}" data-wxn="Gewählter Punkt">Wetter hier</button>`);
+    p.setHTML(`<b>${h != null ? fmtInt(h) + ' m' : 'Keine Höhendaten'}</b><small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small>${lastPos ? `<small>${fmtDist(dist([lastPos.coords.longitude, lastPos.coords.latitude], [ll.lng, ll.lat]))} von dir</small>` : ''}<div class="row"><button class="btn sm pbtn" data-wx="${ll.lng},${ll.lat}" data-wxn="Gewählter Punkt">Wetter hier</button><button class="btn sm pbtn" data-route="${ll.lng},${ll.lat}">${lastPos ? 'Route hierher' : 'Route ab hier'}</button></div>`);
   }
   function poiPopup(f) {
     const p = f.properties, id = f.layer.id, ll = f.geometry.coordinates;
@@ -574,6 +673,7 @@
     if (id === 'springs') { showPopup(ll, `<b>${esc(name || 'Quelle')}</b><small>Quelle – Wasser vor dem Trinken besser aufbereiten</small>`); return; }
     if (id === 'sos-pts') { showPopup(ll, `<b>Notrufpunkt</b><small>Notruf-Telefon oder Rettungspunkt</small>`); return; }
     if (id === 'trk-wpt') { showPopup(ll, `<b>${esc(p.name || 'Wegpunkt')}</b><small>Wegpunkt deiner Tour</small>`); return; }
+    if (id === 'clb') { const o = nearestPoi(ll[0], ll[1], ['clb'], 30) || trainFind(ll[0], ll[1]) || { name, ct: p.ct, x: ll[0], y: ll[1] }; clbPopup(o); return; }
     const kind = id === 'huts' ? 'Hütte' : id === 'shelter' ? 'Unterstand' : id === 'saddle' ? 'Sattel / Joch' : 'Gipfel';
     const rows = [];
     let ele = p.ele;
@@ -596,7 +696,7 @@
     }
     showPopup(ll, `<b>${esc(name || 'Ohne Namen')}</b><small>${kind}${ele ? ' · ' + fmtInt(ele) + ' m' : ''}</small>
       ${rows.length ? `<table class="pt">${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}
-      <button class="btn sm pbtn" data-wx="${ll[0]},${ll[1]}" data-wxn="${esc(name || kind)}">Wetter hier</button>`);
+      <div class="row"><button class="btn sm pbtn" data-wx="${ll[0]},${ll[1]}" data-wxn="${esc(name || kind)}">Wetter hier</button><button class="btn sm pbtn" data-route="${ll[0]},${ll[1]}">${lastPos ? 'Route hierher' : 'Route ab hier'}</button></div>`);
   }
   function trailPopup(fs, ll) {
     const seen = new Set(), items = [];
@@ -625,13 +725,28 @@
     setSheet('sLage');
   });
   function setupTaps() {
-    const tapLayers = ['peaks', 'huts', 'saddle', 'shelter', 'springs', 'sos-pts', 'trk-wpt'];
+    const tapLayers = ['clb', 'peaks', 'huts', 'saddle', 'shelter', 'springs', 'sos-pts', 'trk-wpt'];
     map.on('click', (e) => {
       if (selecting) return;
+      if (plan.on) { planTap(e.lngLat); return; }
       const L = (ls2) => ls2.filter((l) => map.getLayer(l));
       const f = map.queryRenderedFeatures(e.point, { layers: L(tapLayers) })[0];
       if (f) { poiPopup(f); return; }
       const bb = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
+      if (skiOn) {
+        const near = [[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]];
+        const sk0 = map.queryRenderedFeatures(near, { layers: L(['ski-hit']) });
+        const sk = sk0.length ? sk0 : map.queryRenderedFeatures(bb, { layers: L(['ski-hit']) });
+        if (sk.length) {
+          // die Linie, die am nächsten am Finger liegt (Lifte bei Gleichstand zuerst)
+          const dpx = (f) => { let m = Infinity; const c = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat ? f.geometry.coordinates.flat() : [];
+            for (let i = 1; i < c.length; i++) { const a = map.project(c[i - 1]), b2 = map.project(c[i]); const dx = b2.x - a.x, dy = b2.y - a.y, l2 = dx * dx + dy * dy;
+              let t = l2 ? ((e.point.x - a.x) * dx + (e.point.y - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(a.x + t * dx - e.point.x, a.y + t * dy - e.point.y)); } return m; };
+          const pick = sk.map((f) => [f, dpx(f) - (f.properties.k === 'l' ? 2 : 0)]).sort((x, y) => x[1] - y[1])[0][0];
+          const o = skiById.get(pick.properties.k + pick.properties.i);
+          if (o) { pick.properties.k === 'l' ? liftPopup(o, e.lngLat) : pistePopup(o, e.lngLat); return; }
+        }
+      }
       const tr = map.queryRenderedFeatures(bb, { layers: L(['trail-hit']) });
       if (tr.length) { trailPopup(tr, e.lngLat); return; }
       const base = map.queryRenderedFeatures(bb, { layers: L(['path', 'track']) })[0];
@@ -650,6 +765,7 @@
       const t = e.touches[0]; lpStart = [t.clientX, t.clientY];
       clearTimeout(lp);
       lp = setTimeout(() => {
+        if (plan.on) return;
         const r = cv.getBoundingClientRect();
         heightPopup(map.unproject([lpStart[0] - r.left, lpStart[1] - r.top]));
         if (navigator.vibrate) navigator.vibrate(15);
@@ -668,7 +784,7 @@
   let openSheet = null;
   function setSheet(id) {
     if (selecting && id !== 'sOff') endSelect();
-    for (const s of ['sOff', 'sTour', 'sLage', 'sMore', 'sSos']) $(s).classList.toggle('hide', s !== id);
+    for (const s of ['sOff', 'sTour', 'sLage', 'sMore', 'sSos', 'sSki', 'sTrain']) $(s).classList.toggle('hide', s !== id);
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.s === id));
     openSheet = id;
     document.body.classList.toggle('sheet-open', !!id);
@@ -676,12 +792,17 @@
     document.body.classList.toggle('prof', !id && !!activeTour);
     if (id === 'sOff') { renderRegions(); storageInfo(); }
     if (id === 'sTour') renderTours();
+    if (id === 'sSki') renderSkiList();
+    if (id === 'sTrain') trainSearch(false);
     if (id === 'sMore') storageInfo();
     if (id === 'sLage') { loadWeather(false); loadAvalanche(false); }
     if (id !== 'sLage' && id) wxTarget = null;
     if (!id && popup) { /* Popup bleibt */ }
   }
-  document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => setSheet(openSheet === b.dataset.s && !selecting && !downloading ? null : b.dataset.s));
+  document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
+    if (b.dataset.x === 'plan') { if (selecting || downloading) return; planOpen({}); return; }
+    setSheet(openSheet === b.dataset.s && !selecting && !downloading ? null : b.dataset.s);
+  });
 
   async function storageInfo() {
     let txt = '';
@@ -714,7 +835,7 @@
     let n = 0, bytes = 0;
     for (let z = 0; z <= VMAX; z++) { const c = rangeCount(tileRange(b, z)); n += c; bytes += c * V_SIZE(z); }
     for (let z = 0; z <= DMAX; z++) { const c = rangeCount(tileRange(b, z)); n += c; bytes += c * (z <= 9 ? D_LOW : D_SIZE); }
-    const o = rangeCount(tileRange(b, OZ)); n += o; bytes += o * 450e3;
+    const o = rangeCount(tileRange(b, OZ)); n += o; bytes += o * 750e3;
     return { n, bytes };
   }
   function* regionTiles(b) {
@@ -726,19 +847,21 @@
 
   function drawRegions() {
     if (!map || !map.getSource('regions')) return;
-    map.getSource('regions').setData({ type: 'FeatureCollection', features: regions().map((r) => ({
+    setSrc('regions', { type: 'FeatureCollection', features: regions().map((r) => ({
       type: 'Feature', properties: { name: r.name },
       geometry: { type: 'Polygon', coordinates: [[[r.b[0], r.b[1]], [r.b[2], r.b[1]], [r.b[2], r.b[3]], [r.b[0], r.b[3]], [r.b[0], r.b[1]]]] },
     })) });
   }
 
   const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>';
+  const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>';
   const ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
   function renderRegions() {
     const rs = regions(), el = $('regions');
     if (!rs.length) { el.innerHTML = '<div class="empty">Tipp: Wähl unten ein Gebiet aus oder speicher dein eigenes. Am besten im WLAN.</div>'; return; }
-    el.innerHTML = rs.map((r) => `<div class="item"><div class="t"><b>${esc(r.name)}</b><span>${fmtMb(r.bytes)} · ${new Date(r.d).toLocaleDateString('de-DE')}${Date.now() - r.d > 30 * 864e5 ? ' · <b style="color:#ffcc4d">bitte aktualisieren</b>' : ''}${r.fail ? ' · ' + r.fail + ' fehlen' : ''}${r.osmFail ? ' · ohne Wegdetails' : ''}</span></div>
+    el.innerHTML = rs.map((r) => `<div class="item"><div class="t"><b>${esc(r.name)}</b><span>${fmtMb(r.bytes)} · ${new Date(r.d).toLocaleDateString('de-DE')}${Date.now() - r.d > 30 * 864e5 ? ' · <b style="color:#ffcc4d">bitte aktualisieren</b>' : ''}${r.fail ? ' · ' + r.fail + ' fehlen' : ''}${r.osmFail ? ' · ohne Wegdetails' : !r.v2 ? ' · <b style="color:#ffcc4d">für Routen & Ski einmal aktualisieren</b>' : ''}</span></div>
       <button class="ic" data-upd="${r.id}" aria-label="Aktualisieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
       <button class="ic" data-chk="${r.id}" aria-label="Prüfen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></button>
       <button class="ic" data-show="${r.id}" aria-label="Anzeigen">${ICON_EYE}</button><button class="ic" data-del="${r.id}" aria-label="Löschen">${ICON_DEL}</button></div>`).join('');
@@ -782,7 +905,7 @@
     downloading = false;
     $('offDl').classList.add('hide'); $('offList').classList.remove('hide');
     if (res.aborted) { toast('Abgebrochen'); return; }
-    saveRegions(regions().map((x) => x.id === id ? { ...x, d: Date.now(), fail: res.fail, osmFail: res.osmFail } : x));
+    saveRegions(regions().map((x) => x.id === id ? { ...x, d: Date.now(), fail: res.fail, osmFail: res.osmFail, v2: !res.osmFail } : x));
     renderRegions(); storageInfo();
     toast(res.osmFail ? 'Karte ok – Wegdetails weiterhin nicht erreichbar' : `„${r.name}“ ist aktuell ✓`, 4000);
   }
@@ -875,7 +998,7 @@
     downloading = false;
     $('offDl').classList.add('hide'); $('offList').classList.remove('hide');
     if (res.aborted) { toast('Abgebrochen'); return; }
-    const r = { id: Date.now().toString(36), name, b, n: c.n, bytes: res.bytes, d: Date.now(), fail: res.fail };
+    const r = { id: Date.now().toString(36), name, b, n: c.n, bytes: res.bytes, d: Date.now(), fail: res.fail, v2: !res.osmFail };
     saveRegions([...regions(), r]); drawRegions(); renderRegions(); storageInfo();
     r.osmFail = res.osmFail || 0; saveRegions(regions().map((x) => x.id === r.id ? r : x));
     toast(res.fail ? `Gespeichert – ${res.fail} Kacheln fehlen, nochmal speichern füllt sie auf`
@@ -896,9 +1019,13 @@
       const [kind, a, bb, cc] = job, key = keyOf(kind, a, bb, cc);
       if (kind === 'osm') {
         const hitO = await offCache.match(key);
-        if (hitO) return;
+        if (hitO) { try { const jo = await hitO.clone().json(); if (jo && jo.v === OSM_V) return; } catch (e) { /* neu laden */ } }
         const s2 = seenCache && await seenCache.match(key);
-        if (s2) { const buf = await s2.arrayBuffer(); await offCache.put(key, new Response(buf, { headers: { 'content-type': 'application/json' } })); bytes += buf.byteLength; return; }
+        if (s2) {
+          const buf = await s2.arrayBuffer();
+          let okV = false; try { okV = JSON.parse(new TextDecoder().decode(buf)).v === OSM_V; } catch (e) { /* */ }
+          if (okV) { await offCache.put(key, new Response(buf, { headers: { 'content-type': 'application/json' } })); bytes += buf.byteLength; return; }
+        }
         $('dlTitle').textContent = 'Wegdetails werden geladen …';
         const j = await getOsmTile(bb, cc, { target: 'off', force: true, signal });
         if (j) { bytes += JSON.stringify(j).length; osmTiles.set(bb + '/' + cc, j); rebuildTrails(); } else if (!signal.aborted) osmFail++;
@@ -1008,8 +1135,11 @@
     $('spurBox').classList.toggle('hide', !lastSpur);
     if (lastSpur) $('spurTxt').textContent = `Letzte Spur vom ${new Date(lastSpur.start).toLocaleDateString('de-DE')} · ${lastSpur.cp.length} Punkte`;
     if (!ts.length) { el.innerHTML = '<div class="empty">Noch keine Touren. Exportier eine Tour als GPX (z. B. aus Komoot oder Garmin Connect) und öffne sie hier.</div>'; return; }
-    el.innerHTML = ts.map((t) => `<div class="item"><div class="t"><b>${esc(t.name)}</b><span>${fmtDist(t.d)} · ↑ ${fmtInt(t.up)} m · ↓ ${fmtInt(t.down)} m · ca. ${fmtDur(walkTime(t.d, t.up, t.down))}</span></div>
+    el.innerHTML = ts.map((t) => `<div class="item"><div class="t"><b>${t.kind === 'ski' ? '⛷ ' : t.plan ? '' : ''}${esc(t.name)}</b><span>${fmtDist(t.d)} · ↑ ${fmtInt(t.up)} m · ↓ ${fmtInt(t.down)} m · ca. ${fmtDur(t.kind === 'ski' && t.time ? t.time : walkTime(t.d, t.up, t.down))}${t.plan ? ' · selbst geplant' : ''}</span></div>
+      ${t.plan ? `<button class="ic" data-edit="${t.id}" aria-label="Bearbeiten">${ICON_EDIT}</button>` : ''}<button class="ic" data-gpx="${t.id}" aria-label="Als GPX teilen">${ICON_SHARE}</button>
       <button class="ic" data-show="${t.id}" aria-label="Anzeigen">${ICON_EYE}</button><button class="ic" data-del="${t.id}" aria-label="Löschen">${ICON_DEL}</button></div>`).join('');
+    el.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => { const t = tours().find((x) => x.id === b.dataset.edit); if (t) editTour(t); });
+    el.querySelectorAll('[data-gpx]').forEach((b) => b.onclick = () => { const t = tours().find((x) => x.id === b.dataset.gpx); if (t) shareTour(t); });
     el.querySelectorAll('[data-show]').forEach((b) => b.onclick = () => { const t = tours().find((x) => x.id === b.dataset.show); if (t) showTour(t, true); });
     el.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => {
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.style.color = '#ff6b6b'; toast('Nochmal tippen zum Löschen'); setTimeout(() => { b.dataset.sure = ''; b.style.color = ''; }, 3000); return; }
@@ -1019,21 +1149,36 @@
     });
   }
 
+  function tourGpx(t) {
+    const x = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const pts = t.pts.map((p) => `<trkpt lat="${p[1]}" lon="${p[0]}">${p[2] != null ? `<ele>${p[2]}</ele>` : ''}</trkpt>`).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Bergkarte" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${x(t.name)}</name></metadata><trk><name>${x(t.name)}</name><trkseg>\n${pts}\n</trkseg></trk></gpx>`;
+  }
+  async function shareTour(t) {
+    const name = (t.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim().replace(/\s+/g, '-') || 'Tour') + '.gpx';
+    const file = new File([tourGpx(t)], name, { type: 'application/gpx+xml' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: t.name }); return; } } catch (e) { return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function editTour(t) { if (!t.plan) return; showTour(t, false); planOpen({ wps: t.plan.wps.map((w) => ({ ...w })), prof: t.plan.prof, maxD: t.plan.maxD, editId: t.id }); }
   function showTour(t, fit) {
     if (!map || !map.getSource('track')) return;
     activeTour = t; ls.set('bk-active-tour', t.id);
-    map.getSource('track').setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: t.pts.map((p) => [p[0], p[1]]) } });
+    const segF = (t.seg || []).filter((x) => x[1] > x[0] && x[2]).map((x) => ({ type: 'Feature', properties: { col: x[2] }, geometry: { type: 'LineString', coordinates: t.pts.slice(x[0], x[1] + 1).map((p) => [p[0], p[1]]) } }));
+    setSrc('track', { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: t.pts.map((p) => [p[0], p[1]]) } }, ...segF] });
     const f = [
       { type: 'Feature', properties: { t: 'start' }, geometry: { type: 'Point', coordinates: t.pts[0].slice(0, 2) } },
       { type: 'Feature', properties: { t: 'end' }, geometry: { type: 'Point', coordinates: t.pts[t.pts.length - 1].slice(0, 2) } },
       ...(t.wpts || []).map((w) => ({ type: 'Feature', properties: { t: 'wpt', name: w[2] }, geometry: { type: 'Point', coordinates: [w[0], w[1]] } })),
     ];
-    map.getSource('trackpts').setData({ type: 'FeatureCollection', features: f });
+    setSrc('trackpts', { type: 'FeatureCollection', features: f });
     $('pName').textContent = t.name;
     $('pDist').textContent = fmtDist(t.d); $('pUp').textContent = fmtInt(t.up) + ' m'; $('pDown').textContent = fmtInt(t.down) + ' m';
     $('pMax').textContent = t.max != null ? fmtInt(t.max) + ' m' : '–';
-    $('pTime').textContent = fmtDur(walkTime(t.d, t.up, t.down));
-    $('pGrade').textContent = '–'; setTimeout(updateTourGrade, 300);
+    $('pTime').textContent = fmtDur(t.kind === 'ski' && t.time ? t.time : walkTime(t.d, t.up, t.down));
+    $('pTimeL').textContent = t.kind === 'ski' ? 'Zeit ca.' : 'Gehzeit';
+    $('pGrade').textContent = t.grade || '–'; if (!t.grade) setTimeout(updateTourGrade, 300);
+    $('bProfEdit').classList.toggle('hide', !t.plan);
     navUi();
     prof = computeStats(t.pts);
     if (fit) {
@@ -1048,7 +1193,7 @@
   }
   function hideTour() {
     activeTour = null; prof = null; ls.set('bk-active-tour', null);
-    if (map && map.getSource('track')) { map.getSource('track').setData(EMPTY); map.getSource('trackpts').setData(EMPTY); map.getSource('cursor').setData(EMPTY); }
+    if (map && map.getSource('track')) { setSrc('track', EMPTY); setSrc('trackpts', EMPTY); setSrc('cursor', EMPTY); }
     $('profile').classList.add('hide'); document.body.classList.remove('prof');
   }
   $('bProfClose').onclick = () => {
@@ -1115,11 +1260,11 @@
       while (lo < hi) { const m = (lo + hi) >> 1; if (prof.cum[m] < d) lo = m + 1; else hi = m; }
       drawProfile(lo);
       const p = activeTour.pts[lo];
-      map.getSource('cursor').setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[0], p[1]] } });
+      setSrc('cursor', { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[0], p[1]] } });
     };
     cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); at(e); });
     cv.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') at(e); });
-    const end = () => { drawProfile(-1); if (map && map.getSource('cursor')) map.getSource('cursor').setData(EMPTY); };
+    const end = () => { drawProfile(-1); if (map && map.getSource('cursor')) setSrc('cursor', EMPTY); };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     addEventListener('resize', () => drawProfile(-1));
   })();
@@ -1142,16 +1287,59 @@
     const n = 2 ** z, lon = (v) => v / n * 360 - 180, lat = (v) => 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * v / n));
     return [lon(x), lat(y + 1), lon(x + 1), lat(y)];
   };
+  // Version 2: dazu das ganze Fußwegenetz (für den Routenplaner) und Pisten/Lifte (Ski-Modus)
+  const OSM_V = 2;
+  const NET_H = ['', 'footway', 'track', 'steps', 'bridleway', 'cycleway', 'pedestrian', 'living_street', 'residential', 'unclassified', 'service', 'road', 'tertiary', 'secondary', 'primary'];
   function overpassQuery(b) {
     const bb = [b[1], b[0], b[3], b[2]].map((v) => v.toFixed(5)).join(',');
-    return `[out:json][timeout:120][bbox:${bb}];(way["highway"~"^(path|via_ferrata)$"];way["highway"]["sac_scale"];way["highway"]["via_ferrata_scale"];)->.w;.w out geom qt;rel(bw.w)["route"~"^(hiking|foot)$"];out body qt;(nwr["tourism"~"^(alpine_hut|wilderness_hut)$"];nwr["amenity"~"^(shelter|drinking_water)$"];node["natural"~"^(spring|peak)$"];node["emergency"~"^(phone|access_point)$"];);out center qt;`;
+    return `[out:json][timeout:180][bbox:${bb}];(way["highway"~"^(path|via_ferrata)$"];way["highway"]["sac_scale"];way["highway"]["via_ferrata_scale"];)->.w;.w out tags geom qt;rel(bw.w)["route"~"^(hiking|foot)$"];out body qt;`
+      + `(way["highway"~"^(${NET_H.slice(1).join('|')})$"]["footway"!~"^(sidewalk|crossing|traffic_island|access_aisle)$"]["service"!~"^(parking_aisle|driveway|drive-through|emergency_access)$"]["indoor"!="yes"]; - .w;)->.n;.n out tags geom qt;`
+      + `way["piste:type"]->.p;.p out tags geom qt;rel(bw.p)["route"="piste"];out body qt;`
+      + `(way["aerialway"]["aerialway"!~"^(station|pylon|goods|explosive|zip_line|canopy)$"];way["railway"="funicular"];);out tags geom qt;`
+      + `(way["landuse"="winter_sports"];rel["landuse"="winter_sports"];);out tags center qt;`
+      + `(nwr["tourism"~"^(alpine_hut|wilderness_hut)$"];nwr["amenity"~"^(shelter|drinking_water)$"];node["natural"~"^(spring|peak)$"];node["emergency"~"^(phone|access_point)$"];node["aerialway"="station"];${CLB_Q('')});out center qt;`;
   }
+  // Kletterhallen, Klettergärten, Bouldern, Eisfälle, Drytooling, Klettersteige
+  const CLB_Q = (a) => `nwr["sport"~"climbing"]["sport"!~"climbing_adventure"]["climbing"!~"^(route_bottom|route_top|route|abseil|abseil_route)$"]${a};nwr["climbing"~"^(crag|area|boulder)$"]${a};nwr["climbing:ice"="yes"]${a};nwr["sport"="ice_climbing"]${a};rel["route"="via_ferrata"]${a};`;
+  function clbCat(t) {
+    if (t.route === 'via_ferrata') return 'ferrata';
+    if (t['climbing:ice'] === 'yes' || /ice_climbing/.test(t.sport || '')) return 'ice';
+    if (t['climbing:dry'] === 'yes' || t['climbing:mixed'] === 'yes') return 'dry';
+    const sp = t.sport || '';
+    if (!/climbing/.test(sp) && !t.climbing) return null;
+    if (/climbing_adventure/.test(sp) && !/(^|;)climbing(;|$)/.test(sp)) return null;
+    if (t.indoor === 'yes' || /sports_centre|sports_hall|fitness_centre/.test(t.leisure || '') || t.building) return 'gym';
+    if (t.climbing === 'boulder' || t['climbing:boulder'] === 'yes' || /bouldering/.test(sp)) return 'boulder';
+    if (t.leisure === 'pitch' || t.leisure === 'track') return 'wall';
+    if (/route|abseil/.test(t.climbing || '')) return null;
+    return 'crag';
+  }
+  function clbPick(t) {
+    const g = (k) => t['climbing:grade:' + k];
+    let gr = '';
+    if (g('uiaa:min') || g('uiaa:max')) gr = 'UIAA ' + [g('uiaa:min'), g('uiaa:max')].filter(Boolean).join('–');
+    else if (g('french:min') || g('french:max')) gr = [g('french:min'), g('french:max')].filter(Boolean).join('–') + ' (frz.)';
+    else if (g('uiaa')) gr = 'UIAA ' + g('uiaa'); else if (g('french')) gr = g('french') + ' (frz.)';
+    for (const k of ['ice', 'wi', 'dry', 'mixed']) if (g(k)) gr = (gr ? gr + ', ' : '') + (k === 'wi' ? 'WI ' : k === 'ice' ? 'Eis ' : k === 'dry' ? 'D ' : 'M ') + g(k);
+    const o = { ct: clbCat(t), g: gr, rt: t['climbing:routes'], rk: t['climbing:rock'], len: t['climbing:length:max'] || t['climbing:length'], ori: t['climbing:orientation'],
+      sc: t.via_ferrata_scale, bolt: t['climbing:sport'] === 'yes' || t['climbing:bolted'] === 'yes' ? 1 : 0, tr: t['climbing:toprope'] === 'yes' ? 1 : 0, fee: t.fee };
+    for (const k of Object.keys(o)) if (o[k] == null || o[k] === '' || o[k] === 0) delete o[k];
+    return o;
+  }
+  const PISTE_T = { downhill: 'd', nordic: 'n', skitour: 's', sled: 'r', hike: 'h', connection: 'c', snow_park: 'p', sleigh: 'r', ski_jump: 'x', ski_jump_landing: 'x', playground: 'p' };
+  const PISTE_D = { novice: 1, easy: 2, intermediate: 3, advanced: 4, expert: 5, freeride: 6, extreme: 7 };
   function compactOsm(j) {
     const els = (j && j.elements) || [];
-    const wayRoutes = new Map();
+    const wayRoutes = new Map(), pisteRel = new Map();
     for (const r of els) {
       if (r.type !== 'relation') continue;
-      const t = r.tags || {}, label = [t.ref, t.name].filter(Boolean).join(' · ');
+      const t = r.tags || {};
+      if (t.route === 'piste') {
+        const info = { n: t['piste:name'] || t.name || '', r: t['piste:ref'] || t.ref || '', df: PISTE_D[t['piste:difficulty']] || 0 };
+        for (const m of r.members || []) if (m.type === 'way' && !pisteRel.has(m.ref)) pisteRel.set(m.ref, info);
+        continue;
+      }
+      const label = [t.ref, t.name].filter(Boolean).join(' · ');
       if (!label) continue;
       for (const m of r.members || []) if (m.type === 'way') {
         const a = wayRoutes.get(m.ref) || [];
@@ -1159,32 +1347,59 @@
         wayRoutes.set(m.ref, a);
       }
     }
-    const ways = [], pois = [];
+    const ways = [], pois = [], net = [], pistes = [], lifts = [], areas = [];
+    const seenW = new Set(), seenN = new Set(), seenP = new Set(), seenL = new Set();
+    const geo = (e) => { const out = []; for (const p of e.geometry) if (p && isFinite(p.lat)) out.push([+p.lon.toFixed(5), +p.lat.toFixed(5)]); return out; };
+    const noFoot = (t) => /^(no|private|use_sidepath)$/.test(t.foot || '') || (/^(no|private)$/.test(t.access || '') && !/^(yes|designated|permissive)$/.test(t.foot || ''));
     for (const e of els) {
       const t = e.tags || {};
       if (e.type === 'way' && Array.isArray(e.geometry)) {
-        if (!(t.highway === 'path' || t.highway === 'via_ferrata' || t.sac_scale || t.via_ferrata_scale)) continue;
-        let seg = [];
-        const push = () => { if (seg.length > 1) ways.push({ i: e.id, c: seg, s: SAC[t.sac_scale] || 0, v: VIS[t.trail_visibility] != null ? VIS[t.trail_visibility] : -1,
-          f: t.via_ferrata_scale || (t.highway === 'via_ferrata' ? '?' : ''), n: t.name || '', r: t.ref || '', ro: (wayRoutes.get(e.id) || []).join(' | '),
-          sf: t.surface || '', inc: t.incline || '' }); seg = []; };
-        for (const p of e.geometry) { if (p && isFinite(p.lat)) seg.push([+p.lon.toFixed(5), +p.lat.toFixed(5)]); else push(); }
-        push();
-      } else if (e.type !== 'relation') {
+        if ((t.highway === 'path' || t.highway === 'via_ferrata' || (t.highway && (t.sac_scale || t.via_ferrata_scale))) && !seenW.has(e.id)) {
+          seenW.add(e.id);
+          let seg = [];
+          const push = () => { if (seg.length > 1) ways.push({ i: e.id, c: seg, s: SAC[t.sac_scale] || 0, v: VIS[t.trail_visibility] != null ? VIS[t.trail_visibility] : -1,
+            f: t.via_ferrata_scale || (t.highway === 'via_ferrata' ? '?' : ''), n: t.name || '', r: t.ref || '', ro: (wayRoutes.get(e.id) || []).join(' | '),
+            sf: t.surface || '', inc: t.incline || '', ...(noFoot(t) ? { nf: 1 } : {}) }); seg = []; };
+          for (const p of e.geometry) { if (p && isFinite(p.lat)) seg.push([+p.lon.toFixed(5), +p.lat.toFixed(5)]); else push(); }
+          push();
+        } else if (NET_H.indexOf(t.highway) > 0 && !seenN.has(e.id) && !noFoot(t) && t.area !== 'yes') {
+          seenN.add(e.id);
+          const c = geo(e); if (c.length > 1) net.push({ i: e.id, h: NET_H.indexOf(t.highway), c, ...(t.name ? { n: String(t.name).slice(0, 60) } : {}) });
+        }
+        if (t['piste:type'] && !seenP.has(e.id)) {
+          seenP.add(e.id);
+          const rel = pisteRel.get(e.id) || {}, c = geo(e);
+          if (c.length > 1) pistes.push({ i: e.id, c, t: PISTE_T[t['piste:type']] || 'o', df: PISTE_D[t['piste:difficulty']] || rel.df || 0,
+            n: String(t['piste:name'] || t.name || rel.n || '').slice(0, 60), r: String(t['piste:ref'] || t.ref || rel.r || '').slice(0, 12), g: t['piste:grooming'] || '',
+            ...(t.area === 'yes' ? { ar: 1 } : {}), ...(t['piste:lit'] === 'yes' || (t.lit === 'yes' && t['piste:type']) ? { lit: 1 } : {}) });
+        }
+        if ((t.aerialway || t.railway === 'funicular') && !seenL.has(e.id)) {
+          seenL.add(e.id);
+          const c = geo(e);
+          const pick = { n: t.name, cap: t['aerialway:capacity'], occ: t['aerialway:occupancy'], dur: t['aerialway:duration'], heat: t['aerialway:heating'],
+            bub: t['aerialway:bubble'], oh: t.opening_hours, ref: t.ref };
+          const o = { i: e.id, c, t: t.aerialway || 'funicular' };
+          for (const [a, v] of Object.entries(pick)) if (v) o[a] = String(v).slice(0, 80);
+          if (c.length > 1) lifts.push(o);
+        }
+        if (t.landuse === 'winter_sports' && t.name && e.center) areas.push({ n: String(t.name).slice(0, 60), x: +e.center.lon.toFixed(5), y: +e.center.lat.toFixed(5), ...(t.website ? { web: t.website } : {}) });
+      } else if (e.type !== 'relation' || e.center) {
+        if (t.landuse === 'winter_sports') { if (t.name && e.center) areas.push({ n: String(t.name).slice(0, 60), x: +e.center.lon.toFixed(5), y: +e.center.lat.toFixed(5), ...(t.website ? { web: t.website } : {}) }); continue; }
         const lon = e.lon != null ? e.lon : e.center && e.center.lon, lat = e.lat != null ? e.lat : e.center && e.center.lat;
         if (lon == null) continue;
         const k = t.tourism === 'alpine_hut' ? 'hut' : t.tourism === 'wilderness_hut' ? 'whut' : t.amenity === 'shelter' ? 'shelter' : t.amenity === 'drinking_water' ? 'water'
-          : t.natural === 'spring' ? 'spring' : t.natural === 'peak' ? 'peak' : t.emergency ? 'sos' : null;
-        if (!k || (k === 'peak' && !t.name && !t['summit:cross'])) continue;
+          : t.natural === 'spring' ? 'spring' : t.natural === 'peak' ? 'peak' : t.emergency ? 'sos' : t.aerialway === 'station' ? 'stn' : clbCat(t) ? 'clb' : null;
+        if (!k || (k === 'peak' && !t.name && !t['summit:cross']) || (k === 'stn' && !t.name)) continue;
         const o = { k, x: +lon.toFixed(5), y: +lat.toFixed(5) };
         const pick = { name: t.name, ele: t.ele, phone: t.phone || t['contact:phone'], web: t.website || t['contact:website'] || t.url, oh: t.opening_hours,
           beds: t.beds || t.capacity, wr: t.winter_room, wrc: t['winter_room:capacity'] || t['capacity:winter_room'], op: t.operator, cross: t['summit:cross'],
           ref: t.ref, pot: t.drinking_water, seas: t.seasonal, st: t.shelter_type, desc: t.description };
         for (const [a, v] of Object.entries(pick)) if (v) o[a] = String(v).slice(0, 160);
+        if (k === 'clb') Object.assign(o, clbPick(t));
         pois.push(o);
       }
     }
-    return { d: Date.now(), ways, pois };
+    return { v: OSM_V, d: Date.now(), ways, pois, net, ski: { p: pistes, l: lifts, a: areas } };
   }
 
   const osmTiles = new Map(), osmFailed = new Map();
@@ -1192,10 +1407,13 @@
   async function getOsmTile(x, y, opts = {}) {
     const key = keyOf('osm', OZ, x, y);
     await ready;
+    let old = null;
     if (!opts.force) {
       const hit = await cached(key);
-      if (hit) { try { const j = await hit.json(); if (j && j.ways) return j; } catch (e) { /* kaputt → neu laden */ } }
+      if (hit) { try { const j = await hit.json(); if (j && j.ways) { if (j.v === OSM_V || navigator.onLine === false || opts.cacheOnly) return j; old = j; } } catch (e) { /* kaputt → neu laden */ } }
     }
+    if (opts.cacheOnly) return null;
+    if (old && !opts.target) { try { if (offCache && await offCache.match(key)) opts = { ...opts, target: 'off' }; } catch (e) { /* */ } }
     if (navigator.onLine === false) return null;
     const body = 'data=' + encodeURIComponent(overpassQuery(tileBbox(x, y, OZ)));
     await ovAcquire();
@@ -1212,7 +1430,7 @@
       } catch (e) { if (opts.signal && opts.signal.aborted) return null; }
     }
     } finally { ovRelease(); }
-    return null;
+    return old;
   }
   // Der Wegdaten-Server erlaubt nur wenige Anfragen gleichzeitig
   let ovSlots = 0; const ovWait = [];
@@ -1262,14 +1480,18 @@
           lines.push({ type: 'Feature', properties: { i: w.i, s: w.s, v: w.v, f: w.f, n: w.n, r: w.r, ro: w.ro, sf: w.sf }, geometry: { type: 'LineString', coordinates: w.c } });
         }
         for (const p of j.pois) {
+          if (p.k === 'clb') { const id = 'c' + p.x + ',' + p.y; if (seen.has(id)) continue; seen.add(id); pts.push({ type: 'Feature', properties: { k: 'clb', ct: p.ct, name: p.name || '', x: p.x, y: p.y }, geometry: { type: 'Point', coordinates: [p.x, p.y] } }); continue; }
           if (p.k !== 'spring' && p.k !== 'sos' && !(p.k === 'shelter' && !['public_transport', 'picnic_shelter', 'pavilion', 'sun_shelter', 'field_shelter'].includes(p.st))) continue;
           const id = p.k + p.x + ',' + p.y; if (seen.has(id)) continue; seen.add(id);
           pts.push({ type: 'Feature', properties: { k: p.k, name: p.name || '' }, geometry: { type: 'Point', coordinates: [p.x, p.y] } });
         }
       }
-      map.getSource('trails').setData({ type: 'FeatureCollection', features: lines });
-      map.getSource('osmpois').setData({ type: 'FeatureCollection', features: pts });
+      setSrc('trails', { type: 'FeatureCollection', features: lines });
+      for (const o of tr.list) { const id = 'c' + o.x + ',' + o.y; if (seen.has(id)) continue; seen.add(id); pts.push({ type: 'Feature', properties: { k: 'clb', ct: o.ct, name: o.name || '' }, geometry: { type: 'Point', coordinates: [o.x, o.y] } }); }
+      setSrc('osmpois', { type: 'FeatureCollection', features: pts });
+      buildSki();
       if (activeTour) updateTourGrade();
+      if (ar.open && ar.viewPos && !ar.busy) { clearTimeout(ar.reT); ar.reT = setTimeout(() => arRefresh(false), 1200); }
     }, 150);
   }
   function nearestPoi(lng, lat, kinds, maxM, name) {
@@ -1341,7 +1563,7 @@
     return Math.hypot(ax + t * dx, ay + t * dy);
   }
   function updateTourGrade() {
-    const t = activeTour; if (!t) return;
+    const t = activeTour; if (!t || t.grade) return;
     const C = 0.002, grid = new Map();
     for (const j of osmTiles.values()) {
       if (!j) continue;
@@ -1703,7 +1925,7 @@
     let factor = 1;
     const planDone = walkTime(navAlong, Math.max(0, done.up), Math.max(0, done.down)), elapsed = (now - nav.start) / 36e5;
     if (navAlong > 1000 && elapsed > 0.4 && planDone > 0.2) factor = Math.max(0.6, Math.min(2.2, elapsed / planDone));
-    const restH = walkTime(left, rest.up, rest.down) * factor;
+    const restH = activeTour.kind === 'ski' && activeTour.time ? activeTour.time * left / Math.max(1, total) : walkTime(left, rest.up, rest.down) * factor;
     const eta = new Date(now + restH * 36e5);
     const endPt = activeTour.pts[activeTour.pts.length - 1];
     const st = sunTimes(eta, endPt[1], endPt[0]);
@@ -1730,11 +1952,12 @@
   function drawSpur() {
     if (!map || !map.getSource('spur') || !nav) return;
     const c = nav.cp.map((x) => [x[1], x[2]]);
-    map.getSource('spur').setData(c.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY);
-    map.getSource('spurpts').setData({ type: 'FeatureCollection', features: c.map((x) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: x } })) });
+    setSrc('spur', c.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY);
+    setSrc('spurpts', { type: 'FeatureCollection', features: c.map((x) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: x } })) });
   }
   function navUi() {
     const on = !!(nav && activeTour && nav.id === activeTour.id);
+    $('bNavStart').textContent = activeTour && activeTour.kind === 'ski' ? 'Route mit GPS verfolgen' : 'Tour starten';
     $('nav').classList.toggle('hide', !on);
     $('profile').querySelector('.stats').classList.toggle('hide', on);
     $('bNavStart').classList.toggle('hide', on);
@@ -1755,12 +1978,14 @@
   function navStop() {
     const n = nav; nav = null; navAlong = null; ls.set('bk-nav', null);
     if (wakeLock) { try { wakeLock.release(); } catch (e) { /* */ } wakeLock = null; } wakeWanted = false;
-    if (map && map.getSource('spur')) { map.getSource('spur').setData(EMPTY); map.getSource('spurpts').setData(EMPTY); }
+    if (map && map.getSource('spur')) { setSrc('spur', EMPTY); setSrc('spurpts', EMPTY); }
     if (n && n.cp.length > 1) { lastSpur = n; toast('Tour beendet – deine Spur kannst du unter „Touren“ teilen', 4000); ls.set('bk-lastspur', n); }
     navUi();
   }
   let lastSpur = ls.get('bk-lastspur', null);
   $('bNavStart').onclick = navStart;
+  $('bProfEdit').onclick = () => { if (activeTour) editTour(activeTour); };
+  $('bPlanNew').onclick = () => planOpen({});
   $('pName').onclick = () => { $('profile').classList.toggle('mini'); drawProfile(-1); };
   $('bSpurShare').onclick = shareSpur;
   $('bNavStop').onclick = () => {
@@ -1874,10 +2099,909 @@
   addEventListener('offline', () => { if (satOn) { setSat(false, true); toast('Offline – zurück zur normalen Karte'); } });
 
 
+  // ---------- Ski-Modus: Pisten, Lifte, Skirouten, Rodelbahnen ----------
+  const LIFT_T = { cable_car: 'Pendelbahn', gondola: 'Gondelbahn', mixed_lift: 'Kombibahn', chair_lift: 'Sessellift', drag_lift: 'Schlepplift', 't-bar': 'Schlepplift (Bügel)',
+    'j-bar': 'Schlepplift (Anker)', platter: 'Tellerlift', rope_tow: 'Seillift', magic_carpet: 'Förderband', funicular: 'Standseilbahn', zip_line: 'Seilrutsche' };
+  const LIFT_SP = { cable_car: 8, gondola: 5, mixed_lift: 5, chair_lift: 3.5, drag_lift: 3, 't-bar': 3, 'j-bar': 3, platter: 3, rope_tow: 2, magic_carpet: 0.8, funicular: 7 };
+  const DF_INFO = [['Piste', 'Schwierigkeit nicht eingetragen', '#5f6f7e'], ['Grün', 'sehr leicht (Anfänger)', '#2e9e4f'], ['Blau', 'leicht', '#1f6fd1'], ['Rot', 'mittelschwer', '#d62d20'],
+    ['Schwarz', 'schwer', '#151515'], ['Schwarz', 'sehr schwer – nur für Könner', '#151515'], ['Skiroute', 'nicht präpariert und nicht gesichert – nur für Könner', '#f08a00'], ['Extrem', 'extrem steil – nur Experten', '#7b1fa2']];
+  const PT_INFO = { d: 'Piste', c: 'Verbindung', o: 'Piste', p: 'Snowpark', s: 'Skitour', r: 'Rodelbahn', n: 'Langlauf-Loipe', h: 'Winterwanderweg', x: 'Sprungschanze' };
+  const PT_COL = { s: '#11946a', r: '#8d5a2b', n: '#0f9fc0', h: '#c7341f' };
+  const pisteCol = (p) => PT_COL[p.t] || (DF_INFO[p.df] || DF_INFO[0])[2];
+  const liftName = (l) => l.n || (l.occ && l.t === 'chair_lift' ? l.occ + 'er-Sessellift' : LIFT_T[l.t] || 'Lift');
+  const liftType = (l) => (l.occ && /chair_lift|gondola|cable_car|mixed_lift/.test(l.t) ? l.occ + (l.t === 'chair_lift' ? 'er-' : 'er-') : '') + (LIFT_T[l.t] || 'Lift');
+  const lineLen = (c) => { let d = 0; for (let i = 1; i < c.length; i++) d += dist(c[i - 1], c[i]); return d; };
+  const liftDir = new Map(), skiById = new Map();
+  let skiOn = false, skiOrientBusy = false;
+  const SKI_LAYERS = ['ski-area', 'ski-case', 'ski-piste', 'ski-route', 'ski-tour', 'ski-sled', 'ski-nordic', 'ski-hike', 'ski-lift-case', 'ski-lift', 'ski-lift-arrow', 'ski-hit',
+    'ski-stn', 'ski-ref', 'ski-lift-name', 'ski-name', 'ski-areaname'];
+  const SKI_HIDE = ['trail-case', 'trail', 'trail-alpine', 'ferrata', 'trail-warn', 'trail-ref', 'trail-hit', 'path-name', 'aerial-name', 'aerialway-dots'];
+  const SKI_TINT = { bg: ['background-color', '#f4f6f7'], grass: ['fill-color', '#eef2f2'], farm: ['fill-color', '#f1f3f3'], wet: ['fill-color', '#e6efee'], rock: ['fill-color', '#e7e4e0'] };
+  const skiOrig = {};
+  function skiFeatures() {
+    const lines = [], pts = [], seen = new Set();
+    for (const j of osmTiles.values()) {
+      if (!j || !j.ski) continue;
+      for (const p of j.ski.p) {
+        if (seen.has('p' + p.i)) continue; seen.add('p' + p.i);
+        skiById.set('p' + p.i, p);
+        const props = { k: 'p', i: p.i, t: p.t, df: p.df, n: p.n, r: p.r, ar: p.ar || 0 };
+        const closed = p.c.length > 3 && p.c[0][0] === p.c[p.c.length - 1][0] && p.c[0][1] === p.c[p.c.length - 1][1];
+        lines.push({ type: 'Feature', properties: props, geometry: p.ar && closed ? { type: 'Polygon', coordinates: [p.c] } : { type: 'LineString', coordinates: p.c } });
+      }
+      for (const l of j.ski.l) {
+        if (seen.has('l' + l.i)) continue; seen.add('l' + l.i);
+        skiById.set('l' + l.i, l);
+        const c = liftDir.get(l.i) ? [...l.c].reverse() : l.c;
+        lines.push({ type: 'Feature', properties: { k: 'l', i: l.i, t: l.t, n: liftName(l) }, geometry: { type: 'LineString', coordinates: c } });
+        pts.push({ type: 'Feature', properties: { k: 'stn' }, geometry: { type: 'Point', coordinates: c[0] } });
+        pts.push({ type: 'Feature', properties: { k: 'stn' }, geometry: { type: 'Point', coordinates: c[c.length - 1] } });
+      }
+      for (const a of j.ski.a) {
+        if (seen.has('a' + a.n)) continue; seen.add('a' + a.n);
+        pts.push({ type: 'Feature', properties: { k: 'a', n: a.n }, geometry: { type: 'Point', coordinates: [a.x, a.y] } });
+      }
+    }
+    return { lines, pts };
+  }
+  function buildSki() {
+    if (!map || !map.getSource('ski')) return;
+    const f = skiFeatures();
+    setSrc('ski', { type: 'FeatureCollection', features: f.lines });
+    setSrc('skipts', { type: 'FeatureCollection', features: f.pts });
+    orientLifts();
+  }
+  // Lifte laufen bergauf – die Richtung aus den Höhendaten sicher bestimmen (für die Pfeile)
+  async function orientLifts() {
+    if (skiOrientBusy) return; skiOrientBusy = true;
+    let changed = false;
+    try {
+      for (const [k, l] of skiById) {
+        if (k[0] !== 'l' || liftDir.has(l.i)) continue;
+        const a = await elevAt(l.c[0][0], l.c[0][1]), b = await elevAt(l.c[l.c.length - 1][0], l.c[l.c.length - 1][1]);
+        liftDir.set(l.i, a != null && b != null && a > b + 5);
+        if (liftDir.get(l.i)) changed = true;
+      }
+    } finally { skiOrientBusy = false; }
+    if (changed) { const f = skiFeatures(); setSrc('ski', { type: 'FeatureCollection', features: f.lines }); setSrc('skipts', { type: 'FeatureCollection', features: f.pts }); }
+  }
+  function setSki(on) {
+    if (!map) return;
+    skiOn = on; ls.set('bk-ski', on);
+    const vis = (l, v) => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v ? 'visible' : 'none'); };
+    SKI_LAYERS.forEach((l) => vis(l, on));
+    SKI_HIDE.forEach((l) => vis(l, !on));
+    if (!satOn) for (const [l, [k, v]] of Object.entries(SKI_TINT)) {
+      if (!map.getLayer(l)) continue;
+      if (!(l in skiOrig)) skiOrig[l] = map.getPaintProperty(l, k);
+      map.setPaintProperty(l, k, on ? v : skiOrig[l]);
+    }
+    try { map.setLayerZoomRange('aerialway', 10, on ? 12.5 : 24); } catch (e) { /* */ }
+    $('bSki').classList.toggle('on', on);
+    miniSync();
+    $('skiLeg').classList.toggle('hide', !on);
+    if (on) {
+      buildSki();
+      if (map.getZoom() < 11.5) toast('Ski-Modus an – zoom in ein Skigebiet. Tipp auf Lift oder Piste für Infos', 4000);
+      else toast('Ski-Modus an – tipp auf Lift oder Piste für Infos');
+    }
+  }
+  $('bSki').onclick = () => setSki(!skiOn);
+  $('skiLeg').onclick = () => setSheet('sSki');
+
+  async function skiStats(c) {
+    // Länge, Höhenunterschied und Steilheit aus den Höhendaten (geht offline)
+    const len = lineLen(c), step = Math.max(20, len / 160), samp = [];
+    let acc = 0;
+    samp.push([0, c[0]]);
+    for (let i = 1; i < c.length; i++) {
+      const d = dist(c[i - 1], c[i]); if (!d) continue;
+      for (let s2 = step - (acc % step); s2 < d; s2 += step) { const t = s2 / d; samp.push([acc + s2, [c[i - 1][0] + (c[i][0] - c[i - 1][0]) * t, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * t]]); }
+      acc += d;
+    }
+    samp.push([len, c[c.length - 1]]);
+    const es = [];
+    for (const [d, p] of samp) { const e = await elevAt(p[0], p[1]); if (e != null) es.push([d, e]); }
+    if (es.length < 2) return { len };
+    let max = -Infinity, min = Infinity, steep = 0;
+    for (const [, e] of es) { max = Math.max(max, e); min = Math.min(min, e); }
+    for (let i = 0; i < es.length; i++) {
+      let j = i; while (j < es.length - 1 && es[j][0] - es[i][0] < 60) j++;
+      const dd = es[j][0] - es[i][0]; if (dd >= 40) steep = Math.max(steep, Math.abs(es[j][1] - es[i][1]) / dd);
+    }
+    return { len, top: max, bottom: min, a: es[0][1], b: es[es.length - 1][1], avg: (max - min) / Math.max(1, len), steep };
+  }
+  const pct = (v) => Math.round(v * 100) + ' %';
+  const deg = (v) => Math.round(Math.atan(v) * 57.3) + '°';
+  async function liftPopup(l, ll) {
+    const rows = [];
+    rows.push(['Art', esc(liftType(l))]);
+    if (l.cap) rows.push(['Leistung', fmtInt(+l.cap || 0) + ' Personen/h']);
+    if (l.dur) rows.push(['Fahrzeit', esc(l.dur) + ' min']);
+    const extra = [l.heat === 'yes' ? 'Sitzheizung' : '', l.bub === 'yes' ? 'Wetterschutzhaube' : ''].filter(Boolean);
+    if (extra.length) rows.push(['Komfort', extra.join(', ')]);
+    if (l.oh) rows.push(['Geöffnet', esc(l.oh.replace(/;/g, '; '))]);
+    rows.push(['Länge', fmtDist(lineLen(l.c))]);
+    const html = (more) => `<div class="tp"><b><i class="dotc" style="background:#161616"></i>${esc(liftName(l))}</b>${more ? `<small>${more}</small>` : ''}
+      <table class="pt">${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div><small class="src">Daten: OpenStreetMap – Betriebszeiten beim Skigebiet prüfen</small>`;
+    showPopup(ll, html('Höhen werden gelesen …'));
+    const p0 = popup;
+    const a = await elevAt(l.c[0][0], l.c[0][1]), b = await elevAt(l.c[l.c.length - 1][0], l.c[l.c.length - 1][1]);
+    if (popup !== p0) return;
+    if (a != null && b != null) {
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      rows.push(['Tal → Berg', `${fmtInt(lo)} m → ${fmtInt(hi)} m`]);
+      rows.push(['Höhe', `+${fmtInt(hi - lo)} m`]);
+    }
+    p0.setHTML(html(''));
+  }
+  async function pistePopup(p, ll) {
+    const di = DF_INFO[p.df] || DF_INFO[0];
+    const kind = PT_INFO[p.t] || 'Piste';
+    const isDown = 'dcop'.includes(p.t);
+    const head = isDown ? (p.df ? `${kind} · ${di[0]}` : kind) : kind;
+    const name = [p.r ? (isDown ? 'Nr. ' + p.r : p.r) : '', p.n].filter(Boolean).join(' · ');
+    const lines = [];
+    if (name) lines.push(esc(name));
+    if (isDown && p.df) lines.push(esc(di[1][0].toUpperCase() + di[1].slice(1)));
+    if (p.t === 'r') lines.push('Rodel vorher ausleihen, abends oft beleuchtet – Hütte fragen.');
+    if (p.t === 's') lines.push('Skitour: nicht gesichert – Lawinenlage prüfen, LVS-Ausrüstung mitnehmen.');
+    if (p.g) lines.push('Präpariert: ' + esc({ classic: 'klassisch (Loipe)', skating: 'Skating', 'classic+skating': 'klassisch und Skating', mogul: 'Buckelpiste', backcountry: 'nicht präpariert', scooter: 'Motorschlitten-Spur' }[p.g] || p.g));
+    const col = pisteCol(p);
+    const html = (rows) => `<div class="tp"><b><i class="dotc" style="background:${col}"></i>${esc(head)}</b>${lines.map((l) => `<small>${l}</small>`).join('')}
+      ${rows.length ? `<table class="pt">${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}</div><small class="src">Daten: OpenStreetMap – Sperrungen vor Ort beachten</small>`;
+    showPopup(ll, html([['Länge', fmtDist(lineLen(p.c))], ['', 'Höhen werden gelesen …']]));
+    const p0 = popup, st = await skiStats(p.c);
+    if (popup !== p0) return;
+    const rows = [['Länge', fmtDist(st.len)]];
+    if (st.top != null) {
+      rows.push(['Höhe', `${fmtInt(st.top)} m → ${fmtInt(st.bottom)} m (${fmtInt(st.top - st.bottom)} Hm)`]);
+      if (isDown || p.t === 'r' || p.t === 's') rows.push(['Gefälle', `Ø ${pct(st.avg)} · steilste Stelle ca. ${pct(st.steep)} (${deg(st.steep)})`]);
+    }
+    p0.setHTML(html(rows));
+  }
+
+  // Liste aller Lifte & Pisten im Kartenausschnitt
+  function renderSkiList() {
+    if (!map) return;
+    const b = map.getBounds(), inB = (c) => c.some((p) => b.contains(p));
+    const lifts = [], groups = new Map(), extras = new Map(), km = [0, 0, 0, 0, 0, 0, 0, 0];
+    const areas = [];
+    const seen = new Set();
+    for (const j of osmTiles.values()) {
+      if (!j || !j.ski) continue;
+      for (const l of j.ski.l) { if (seen.has('l' + l.i) || !inB(l.c)) continue; seen.add('l' + l.i); lifts.push(l); }
+      for (const p of j.ski.p) {
+        if (seen.has('p' + p.i) || p.ar || !inB(p.c)) continue; seen.add('p' + p.i);
+        const len = lineLen(p.c);
+        if ('dco'.includes(p.t)) {
+          km[p.df] += len;
+          const key = (p.r || '') + '|' + (p.n || '') + '|' + p.df;
+          if (!p.r && !p.n) continue;
+          const g = groups.get(key) || { r: p.r, n: p.n, df: p.df, len: 0, c: [], t: p.t };
+          g.len += len; g.c.push(...p.c); groups.set(key, g);
+        } else if ('rsn'.includes(p.t)) {
+          const key = p.t + '|' + (p.n || p.r || '');
+          const g = extras.get(key) || { r: p.r, n: p.n || p.r || PT_INFO[p.t], t: p.t, df: p.df, len: 0, c: [] };
+          g.len += len; g.c.push(...p.c); extras.set(key, g);
+        }
+      }
+      for (const a of j.ski.a) if (b.contains([a.x, a.y]) && !areas.includes(a.n)) areas.push(a.n);
+    }
+    const total = km.reduce((a, c) => a + c, 0);
+    const box = $('skiBox');
+    if (!lifts.length && !total && !extras.size) {
+      box.innerHTML = `<div class="empty">${osmBusy ? 'Daten werden geladen …' : map.getZoom() < 11.5 ? 'Zoom näher an ein Skigebiet heran.' : 'Hier sind keine Pisten oder Lifte eingetragen.'}</div>`;
+      $('skiTitle').textContent = 'Skigebiet'; return;
+    }
+    $('skiTitle').textContent = areas.length ? areas.slice(0, 2).join(' · ') : 'Skigebiet';
+    const bar = [2, 3, 4, 5, 6, 1, 0, 7].filter((d) => km[d] > 50).map((d) => `<i style="flex:${km[d].toFixed(0)};background:${DF_INFO[d][2]}"></i>`).join('');
+    const kmTxt = [2, 3, 4, 6].filter((d) => km[d] > 50).map((d) => `<span><i class="dotc" style="background:${DF_INFO[d][2]}"></i>${(km[d] / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km</span>`).join('');
+    lifts.sort((a, c) => (liftName(a) > liftName(c) ? 1 : -1));
+    const gl = [...groups.values()].sort((a, c) => (parseInt(a.r, 10) || 999) - (parseInt(c.r, 10) || 999) || (a.n > c.n ? 1 : -1));
+    const ex = [...extras.values()].sort((a, c) => a.t.localeCompare(c.t) || (a.n > c.n ? 1 : -1));
+    const item = (key, dot, title, sub) => `<button class="item sk" data-fit="${key}"><span class="dotc" style="background:${dot};width:12px;height:12px"></span><div class="t"><b>${title}</b><span>${sub}</span></div></button>`;
+    skiListData = new Map();
+    let k = 0; const reg = (c, open) => { skiListData.set(String(++k), { c, open }); return k; };
+    box.innerHTML = `<div class="skisum"><b>${lifts.length} Lift${lifts.length === 1 ? '' : 'e'}</b> · <b>${(total / 1000).toLocaleString('de-DE', { maximumFractionDigits: 0 })} km</b> Pisten im Ausschnitt</div>
+      ${bar ? `<div class="skibar">${bar}</div><div class="skikm">${kmTxt}</div>` : ''}
+      <button class="btn p full" id="bSkiPlan" style="margin:10px 0 4px">Ski-Route planen</button>
+      ${lifts.length ? `<div class="lbl">Lifte</div><div class="list">${lifts.map((l) => item(reg(l.c, { l }), '#161616', esc(liftName(l)), esc([l.n ? liftType(l) : '', l.cap ? fmtInt(+l.cap) + '/h' : '', fmtDist(lineLen(l.c))].filter(Boolean).join(' · ')))).join('')}</div>` : ''}
+      ${gl.length ? `<div class="lbl">Pisten</div><div class="list">${gl.map((g) => item(reg(g.c, null), DF_INFO[g.df][2], esc([g.r, g.n].filter(Boolean).join(' · ')), esc(`${DF_INFO[g.df][0]} · ${fmtDist(g.len)}`))).join('')}</div>` : ''}
+      ${ex.length ? `<div class="lbl">Rodeln, Skitouren & Langlauf</div><div class="list">${ex.map((g) => item(reg(g.c, null), PT_COL[g.t], esc(g.n), esc(`${PT_INFO[g.t]} · ${fmtDist(g.len)}`))).join('')}</div>` : ''}`;
+    box.querySelectorAll('[data-fit]').forEach((el) => el.onclick = () => {
+      const d = skiListData.get(el.dataset.fit); if (!d) return;
+      let w = 180, s2 = 90, e = -180, n = -90;
+      for (const p of d.c) { w = Math.min(w, p[0]); e = Math.max(e, p[0]); s2 = Math.min(s2, p[1]); n = Math.max(n, p[1]); }
+      setSheet(null);
+      map.fitBounds([[w, s2], [e, n]], { padding: { top: 120, bottom: 140, left: 50, right: 80 }, maxZoom: 15.5, duration: 800 });
+      if (d.open && d.open.l) map.once('moveend', () => liftPopup(d.open.l, d.open.l.c[Math.floor(d.open.l.c.length / 2)]));
+    });
+    const bp = $('bSkiPlan'); if (bp) bp.onclick = () => { setSheet(null); planOpen({ prof: 'ski' }); };
+  }
+  let skiListData = new Map();
+
+  // ---------- Routenplaner (folgt echten Wegen, geht offline mit gespeicherten Gebieten) ----------
+  const PROF = {
+    hike: { id: 'hike', n: 'Wandern', maxS: 1, fer: false },
+    mount: { id: 'mount', n: 'Bergwandern', maxS: 3, fer: false },
+    alpine: { id: 'alpine', n: 'Alpin', maxS: 6, fer: true },
+    ski: { id: 'ski', n: 'Ski', ski: true },
+  };
+  const NET_M = [1, 1, 1, 1.15, 1.05, 1.1, 1.05, 1.05, 1.1, 1.15, 1.12, 1.2, 1.35, 1.7, 2.4];
+  const SAC_M = [1.08, 1, 1, 1.06, 1.18, 1.35, 1.6];
+  const SKI_SP = [7, 5, 6.5, 8, 7, 6, 5, 4];
+  const LIFT_DOWN_OK = ['cable_car', 'gondola', 'funicular', 'mixed_lift'];
+
+  // Höhendaten synchron lesen (vorher geladen)
+  const demSync = new Map();
+  async function demPreload(b) {
+    const z = DMAX, r = tileRange(b, z), jobs = [];
+    for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) { const k = z + '/' + x + '/' + y; if (!demSync.get(k)) jobs.push([x, y, k]); }
+    if (demSync.size > 160) for (const k of [...demSync.keys()].slice(0, 60)) demSync.delete(k);
+    let i = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (i < jobs.length) { const [x, y, k] = jobs[i++]; try { demSync.set(k, await demSource.getDemTile(z, x, y)); } catch (e) { demSync.set(k, null); } }
+    }));
+  }
+  function elevSync(lng, lat) {
+    const z = DMAX, fx = lon2fx(lng, z), fy = lat2fy(lat, z), x = Math.floor(fx), y = Math.floor(fy);
+    const t = demSync.get(z + '/' + x + '/' + y); if (!t) return null;
+    const w = t.width, h = t.height;
+    const px = Math.min(w - 1.001, Math.max(0, (fx - x) * w - 0.5)), py = Math.min(h - 1.001, Math.max(0, (fy - y) * h - 0.5));
+    const x0 = Math.floor(px), y0 = Math.floor(py), dx = px - x0, dy = py - y0, g = (xx, yy) => t.data[yy * w + xx];
+    const v = g(x0, y0) * (1 - dx) * (1 - dy) + g(x0 + 1, y0) * dx * (1 - dy) + g(x0, y0 + 1) * (1 - dx) * dy + g(x0 + 1, y0 + 1) * dx * dy;
+    return isFinite(v) && v > -500 ? v : null;
+  }
+
+  // Wegenetz als Graph
+  let G = null;
+  function buildGraph(tiles) {
+    const vid = new Map(), vx = [], vy = [], ve = [], adj = [], ea = [], eb = [], el = [], ew = [], W = [];
+    const seen = new Set();
+    const V = (c) => {
+      const k = Math.round(c[0] * 1e5) * 1e8 + Math.round(c[1] * 1e5);
+      let i = vid.get(k);
+      if (i === undefined) { i = vx.length; vid.set(k, i); vx.push(c[0]); vy.push(c[1]); const e = elevSync(c[0], c[1]); ve.push(e == null ? NaN : e); adj.push([]); }
+      return i;
+    };
+    const addWay = (c, w) => {
+      const wi = W.length; W.push(w);
+      let prev = V(c[0]), len = 0; w.v0 = prev;
+      for (let k = 1; k < c.length; k++) {
+        const cur = V(c[k]); if (cur === prev) continue;
+        const d = dist(c[k - 1], c[k]);
+        ea.push(prev); eb.push(cur); el.push(d); ew.push(wi); adj[prev].push(ea.length - 1); adj[cur].push(ea.length - 1);
+        prev = cur; len += d;
+      }
+      w.v1 = prev; w.len = len;
+      return w;
+    };
+    const skiEnds = [];
+    for (const j of tiles) {
+      for (const w of j.ways) { const id = 'w' + w.i + ':' + w.c[0]; if (seen.has(id) || w.nf) continue; seen.add(id); addWay(w.c, { k: 'p', s: w.s, f: !!w.f, v: w.v, n: w.n, r: w.r }); }
+      for (const w of j.net || []) { if (seen.has('n' + w.i)) continue; seen.add('n' + w.i); addWay(w.c, { k: 'n', h: w.h, n: w.n || '' }); }
+      if (!j.ski) continue;
+      for (const p of j.ski.p) {
+        if (p.ar || !'dco'.includes(p.t) || seen.has('s' + p.i)) continue; seen.add('s' + p.i);
+        const w = addWay(p.c, { k: 's', t: p.t, df: p.df, n: p.n, r: p.r });
+        const a = ve[w.v0], b = ve[w.v1];
+        w.dn = !isFinite(a) || !isFinite(b) ? 1 : a - b > 12 ? 1 : b - a > 12 ? -1 : 0;
+        skiEnds.push([w.v0, w, 45], [w.v1, w, 45]);
+      }
+      for (const l of j.ski.l) {
+        if (seen.has('l' + l.i) || l.t === 'zip_line') continue; seen.add('l' + l.i);
+        const w = addWay(l.c, { k: 'l', t: l.t, dur: parseFloat(l.dur) || 0, n: liftName(l) });
+        const a = ve[w.v0], b = ve[w.v1];
+        w.up = isFinite(a) && isFinite(b) && a > b + 5 ? -1 : 1;
+        skiEnds.push([w.v0, w, 90], [w.v1, w, 90]);
+      }
+    }
+    // Pisten und Liftstationen sind in OSM oft nicht verbunden → kurze Verbindungen ergänzen
+    if (skiEnds.length) {
+      const cell = 0.0012, grid = new Map();
+      for (let e = 0; e < ea.length; e++) {
+        const w = W[ew[e]]; if (w.k !== 's' && w.k !== 'l') continue;
+        for (const v of [ea[e], eb[e]]) { const gk = Math.floor(vx[v] / cell) + ',' + Math.floor(vy[v] / cell); const a = grid.get(gk) || grid.set(gk, []).get(gk); a.push([v, w]); }
+      }
+      const xw = { k: 'x' };
+      const conW = W.length; W.push(xw);
+      const done = new Set();
+      for (const [v, w, R] of skiEnds) {
+        const gx = Math.floor(vx[v] / cell), gy = Math.floor(vy[v] / cell), best = new Map();
+        for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) for (const [u, w2] of grid.get((gx + a) + ',' + (gy + b2)) || []) {
+          if (w2 === w || u === v) continue;
+          const d = dist([vx[v], vy[v]], [vx[u], vy[u]]); if (d > R) continue;
+          const cur = best.get(w2); if (!cur || d < cur[1]) best.set(w2, [u, d]);
+        }
+        for (const [u, d] of [...best.values()].sort((p, q) => p[1] - q[1]).slice(0, 4)) {
+          const key = Math.min(u, v) + '-' + Math.max(u, v); if (done.has(key)) continue; done.add(key);
+          ea.push(v); eb.push(u); el.push(d); ew.push(conW); adj[v].push(ea.length - 1); adj[u].push(ea.length - 1);
+        }
+      }
+    }
+    // Raster der Kanten zum Einrasten
+    const cell = 0.002, grid = new Map();
+    for (let e = 0; e < ea.length; e++) {
+      const x0 = Math.floor(Math.min(vx[ea[e]], vx[eb[e]]) / cell), x1 = Math.floor(Math.max(vx[ea[e]], vx[eb[e]]) / cell);
+      const y0 = Math.floor(Math.min(vy[ea[e]], vy[eb[e]]) / cell), y1 = Math.floor(Math.max(vy[ea[e]], vy[eb[e]]) / cell);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) continue;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; (grid.get(k) || grid.set(k, []).get(k)).push(e); }
+    }
+    return { vx, vy, ve, adj, ea, eb, el, ew, W, grid, cell, keys: null };
+  }
+  function edgeCost(e, fwd, P) {
+    const w = G.W[G.ew[e]], len = G.el[e];
+    const a = fwd ? G.ea[e] : G.eb[e], b = fwd ? G.eb[e] : G.ea[e];
+    let dh = G.ve[b] - G.ve[a]; if (!isFinite(dh)) dh = 0;
+    if (P.ski) {
+      if (w.k === 'l') {
+        const up = (w.up >= 0) === fwd, share = w.len ? len / w.len : 1;
+        const ride = (w.dur ? w.dur / 60 : w.len / (LIFT_SP[w.t] || 3) / 3600) * share + 2 / 60 * share;
+        if (up) return ride;
+        return LIFT_DOWN_OK.includes(w.t) ? ride * 1.3 : Infinity;
+      }
+      if (w.k === 's') {
+        if (w.df === 6 || w.df === 7 ? P.maxD < 6 : w.df > P.maxD) return Infinity;
+        if (w.dn !== 0 && (w.dn > 0) !== fwd) return Infinity;
+        if (w.dn === 0 && dh > 1) return len / 0.9 / 3600;
+        return len / SKI_SP[w.df] / 3600 * (w.df === 0 ? 1.15 : 1);
+      }
+      if (w.k === 'x') return len / 1.1 / 3600 + 0.4 / 60;
+      return Infinity;
+    }
+    let m;
+    if (w.k === 'p') {
+      if (w.s > P.maxS || (w.f && !P.fer)) return Infinity;
+      m = w.f ? 1.9 : SAC_M[w.s];
+      if (w.s === 0 && P.id === 'hike') m = 1.25;
+      if (w.v >= 2) m *= P.id === 'alpine' ? 1.1 : 1.45;
+    } else if (w.k === 'n') m = NET_M[w.h] || 1.3;
+    else return Infinity;
+    return (len / 4000 + Math.max(0, dh) / 400 + Math.max(0, -dh) / 900) * m;
+  }
+  function snap(lng, lat, P, maxM) {
+    const cell = G.cell, gx = Math.floor(lng / cell), gy = Math.floor(lat / cell);
+    let best = null;
+    for (let r = 0; r <= 3 && !best; r++) {
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+        for (const e of G.grid.get((gx + a) + ',' + (gy + b)) || []) {
+          if (!isFinite(edgeCost(e, true, P)) && !isFinite(edgeCost(e, false, P))) continue;
+          const A = [G.vx[G.ea[e]], G.vy[G.ea[e]]], B = [G.vx[G.eb[e]], G.vy[G.eb[e]]];
+          const kx = Math.cos(lat * Math.PI / 180) * 111320, ky = 110540;
+          const ax = (A[0] - lng) * kx, ay = (A[1] - lat) * ky, bx = (B[0] - lng) * kx, by = (B[1] - lat) * ky;
+          const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+          let t = l2 ? -(ax * dx + ay * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+          const d = Math.hypot(ax + t * dx, ay + t * dy);
+          if (d <= maxM && (!best || d < best.d)) best = { e, t, d, p: [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t] };
+        }
+      }
+    }
+    return best;
+  }
+  function astar(sA, sB, P) {
+    const n = G.vx.length, g = new Float64Array(n).fill(Infinity), prevE = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
+    const tx = sB.p[0], ty = sB.p[1], kx = Math.cos(ty * Math.PI / 180) * 111320, ky = 110540;
+    const H = (v) => Math.hypot((G.vx[v] - tx) * kx, (G.vy[v] - ty) * ky) / (P.ski ? 12 * 3600 : 4000);
+    const heap = []; // [f, v]
+    const push = (f, v) => { heap.push([f, v]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    // Start: vom Einrastpunkt zu beiden Enden der Kante
+    const e0 = sA.e, a0 = G.ea[e0], b0 = G.eb[e0];
+    const cBack = edgeCost(e0, false, P) * sA.t, cFwd = edgeCost(e0, true, P) * (1 - sA.t);
+    if (isFinite(cBack)) { g[a0] = cBack; push(cBack + H(a0), a0); }
+    if (isFinite(cFwd) && cFwd < g[b0]) { g[b0] = cFwd; push(cFwd + H(b0), b0); }
+    // Ziel: über eines der Enden der Zielkante
+    const e1 = sB.e, a1 = G.ea[e1], b1 = G.eb[e1];
+    const goal = new Map();
+    const ga = edgeCost(e1, true, P) * sB.t, gb = edgeCost(e1, false, P) * (1 - sB.t);
+    if (isFinite(ga)) goal.set(a1, ga);
+    if (isFinite(gb)) goal.set(b1, Math.min(goal.has(b1) ? goal.get(b1) : Infinity, gb));
+    let best = Infinity, bestV = -1, direct = null;
+    if (e0 === e1) {
+      const fwd = sB.t >= sA.t, c = edgeCost(e0, fwd, P) * Math.abs(sB.t - sA.t);
+      if (isFinite(c)) { best = c; direct = true; }
+    }
+    let it = 0;
+    while (heap.length) {
+      const [f, v] = pop();
+      if (f >= best) break;
+      if (closed[v]) continue; closed[v] = 1;
+      if (++it > 600000) break;
+      if (goal.has(v)) { const tot = g[v] + goal.get(v); if (tot < best) { best = tot; bestV = v; direct = false; } }
+      for (const e of G.adj[v]) {
+        const fwd = G.ea[e] === v, u = fwd ? G.eb[e] : G.ea[e];
+        if (closed[u]) continue;
+        const c = edgeCost(e, fwd, P); if (!isFinite(c)) continue;
+        const ng = g[v] + c;
+        if (ng < g[u]) { g[u] = ng; prevE[u] = e; push(ng + H(u), u); }
+      }
+    }
+    if (!isFinite(best)) return null;
+    if (direct) return { cost: best, verts: [], edges: [], e0, e1 };
+    const verts = [], edges = [];
+    let v = bestV;
+    for (;;) {
+      verts.push(v);
+      const e = prevE[v]; if (e < 0 || verts.length > 300000) break;
+      edges.push(e); v = G.ea[e] === v ? G.eb[e] : G.ea[e];
+    }
+    verts.reverse(); edges.reverse();
+    return { cost: best, verts, edges, e0, e1 };
+  }
+
+  async function ensureGraph(b) {
+    const r = tileRange(b, OZ), keys = [];
+    for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) keys.push(x + '/' + y);
+    if (keys.length > 16) return 'far';
+    if (G && keys.every((k) => G.keys.has(k))) return 'ok';
+    let all = keys;
+    if (G) { const u = new Set([...G.keys, ...keys]); if (u.size <= 12) all = [...u]; }
+    const tiles = [];
+    let missing = 0;
+    await Promise.all(all.map(async (k) => {
+      const [x, y] = k.split('/').map(Number);
+      let j = osmTiles.get(k);
+      if (!j || j.v !== OSM_V) j = await getOsmTile(x, y);
+      if (j) { tiles.push(j); if (!osmTiles.get(k)) { osmTiles.set(k, j); rebuildTrails(); } } else missing++;
+    }));
+    let w = 180, s2 = 90, e = -180, n = -90;
+    for (const k of all) { const [x, y] = k.split('/').map(Number), bb = tileBbox(x, y, OZ); w = Math.min(w, bb[0]); s2 = Math.min(s2, bb[1]); e = Math.max(e, bb[2]); n = Math.max(n, bb[3]); }
+    await demPreload([w, s2, e, n]);
+    G = buildGraph(tiles); G.keys = new Set(all); G.missing = missing;
+    return missing ? 'part' : 'ok';
+  }
+  function straight(a, b) {
+    const d = dist(a, b), n = Math.max(1, Math.ceil(d / 40)), out = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, e = elevSync(x, y); out.push([+x.toFixed(6), +y.toFixed(6), e == null ? null : Math.round(e)]); }
+    return out;
+  }
+  const PART_COL = (w) => w.k === 'l' ? '#161616' : w.k === 's' ? (DF_INFO[w.df] || DF_INFO[0])[2] : w.k === 'x' ? '#5f6f7e' : null;
+  async function routeLeg(A, B, P, line) {
+    const a = [A.lng, A.lat], b = [B.lng, B.lat], span = dist(a, b);
+    const m = Math.max(1500, span * 0.35), dLat = m / 111320, dLng = m / (111320 * Math.cos(A.lat * Math.PI / 180));
+    const bb = [Math.min(a[0], b[0]) - dLng, Math.min(a[1], b[1]) - dLat, Math.max(a[0], b[0]) + dLng, Math.max(a[1], b[1]) + dLat];
+    const out = { pts: [], parts: [], info: { maxS: 0, fer: false, lifts: 0, maxDf: 0, line: !!line, fail: false, hm: 0 } };
+    const add = (pts, mode, col) => {
+      if (pts.length < 2) return;
+      const i0 = Math.max(0, out.pts.length - 1);
+      if (out.pts.length) pts = pts.slice(1);
+      out.pts.push(...pts);
+      const last = out.parts[out.parts.length - 1];
+      if (last && last.m === mode && last.col === col) last.i1 = out.pts.length - 1; else out.parts.push({ i0, i1: out.pts.length - 1, m: mode, col });
+    };
+    if (line) { await demPreload(bb); add(straight(a, b), 'l', null); return out; }
+    const st = await ensureGraph(bb);
+    if (st === 'far') { out.info.fail = 'far'; await demPreload([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]); add(straight(a, b), 'l', null); return out; }
+    const sA = snap(a[0], a[1], P, 600), sB = snap(b[0], b[1], P, 600);
+    const r = sA && sB ? astar(sA, sB, P) : null;
+    if (!r) { out.info.fail = G.missing ? 'data' : 'noway'; add(straight(a, b), 'l', null); return out; }
+    if (sA.d > 12) add(straight(a, sA.p), 'l', null);
+    // Strecke entlang der Wege
+    const pt = (v) => [+G.vx[v].toFixed(6), +G.vy[v].toFixed(6), isFinite(G.ve[v]) ? Math.round(G.ve[v]) : null];
+    const sp = (p) => { const e = elevSync(p[0], p[1]); return [+p[0].toFixed(6), +p[1].toFixed(6), e == null ? null : Math.round(e)]; };
+    const seq = [[sp(sA.p), null]];
+    if (r.verts.length) {
+      seq.push([pt(r.verts[0]), r.e0]);
+      for (let k = 1; k < r.verts.length; k++) seq.push([pt(r.verts[k]), r.edges[k - 1]]);
+      seq.push([sp(sB.p), r.e1]);
+    } else seq.push([sp(sB.p), r.e0]);
+    let cur = [seq[0][0]], curCol;
+    const lifts = new Set();
+    for (let i = 1; i < seq.length; i++) {
+      const [p, e] = seq[i], w = G.W[G.ew[e]], col = PART_COL(w);
+      if (w.k === 'p') { out.info.maxS = Math.max(out.info.maxS, w.s); if (w.f) out.info.fer = true; }
+      if (w.k === 's') out.info.maxDf = Math.max(out.info.maxDf, w.df === 6 || w.df === 7 ? w.df : Math.min(w.df, 5));
+      if (w.k === 'l') lifts.add(w);
+      if (i > 1 && col !== curCol) { add(cur, 'w', curCol); cur = [cur[cur.length - 1]]; }
+      curCol = col; cur.push(p);
+    }
+    add(cur, 'w', curCol);
+    out.info.lifts = lifts.size;
+    out.info.hours = r.cost;
+    if (sB.d > 12) add(straight(sB.p, b), 'l', null);
+    return out;
+  }
+
+  // Planer: Zustand & Bedienung
+  const plan = { on: false, wps: [], prof: 'mount', maxD: 3, legs: [], editId: null, busy: 0, markers: [], mids: [] };
+  const legCache = new Map();
+  const legKey = (a, b, P, line) => `${a.lng.toFixed(6)},${a.lat.toFixed(6)}|${b.lng.toFixed(6)},${b.lat.toFixed(6)}|${P.id}${P.ski ? P.maxD : ''}|${line ? 1 : 0}`;
+  const curProf = () => ({ ...PROF[plan.prof], maxD: plan.maxD });
+  function planSaveDraft() { ls.set('bk-plan', { wps: plan.wps, prof: plan.prof, maxD: plan.maxD, editId: plan.editId }); }
+  function planOpen(o = {}) {
+    if (!map) return;
+    if (nav) { toast('Beende erst die laufende Tour'); return; }
+    if (ar.open) arClose();
+    setSheet(null);
+    const d = ls.get('bk-plan', null);
+    plan.on = true; document.body.classList.add('plan-on');
+    plan.wps = o.wps || (d && !o.fresh ? d.wps : []) || [];
+    plan.prof = o.prof || (d && d.prof) || (skiOn ? 'ski' : 'mount');
+    plan.maxD = o.maxD || (d && d.maxD) || 3;
+    plan.editId = o.editId || (o.wps ? null : d && d.editId) || null;
+    if (o.prof === 'ski' && !skiOn) setSki(true);
+    if (activeTour && plan.editId === activeTour.id) { setSrc('track', EMPTY); setSrc('trackpts', EMPTY); }
+    $('planTop').classList.remove('hide'); $('planBox').classList.remove('hide');
+    $('profile').classList.add('hide'); document.body.classList.remove('prof');
+    if (popup) popup.remove();
+    plan.fit = plan.wps.length > 1;
+    planUi(); planRoute(true);
+    if (plan.wps.length > 1) planFit();
+  }
+  function planClose() {
+    plan.on = false; document.body.classList.remove('plan-on');
+    $('planTop').classList.add('hide'); $('planBox').classList.add('hide'); $('planNameRow').classList.add('hide'); $('planBtns').classList.remove('hide');
+    plan.markers.forEach((m) => m.remove()); plan.mids.forEach((m) => m.remove()); plan.markers = []; plan.mids = [];
+    setSrc('plan', EMPTY);
+    if (planMenu) { planMenu.remove(); planMenu = null; }
+    if (activeTour) showTour(activeTour, false); else $('profile').classList.add('hide');
+  }
+  function planFit() {
+    const pts = plan.legs.flatMap((l) => (l ? l.pts : [])), use = pts.length ? pts : plan.wps.map((w) => [w.lng, w.lat]);
+    if (!use.length) return;
+    let w = 180, s2 = 90, e = -180, n = -90;
+    for (const p of use) { w = Math.min(w, p[0]); e = Math.max(e, p[0]); s2 = Math.min(s2, p[1]); n = Math.max(n, p[1]); }
+    map.fitBounds([[w, s2], [e, n]], { padding: { top: plan.prof === 'ski' ? 200 : 160, bottom: 330, left: 50, right: 80 }, maxZoom: 15.5, duration: 700 });
+  }
+  function planUi() {
+    document.querySelectorAll('#planSeg button').forEach((b) => b.classList.toggle('on', b.dataset.p === plan.prof));
+    document.querySelectorAll('#planSki button').forEach((b) => b.classList.toggle('on', +b.dataset.d === plan.maxD));
+    $('planSki').classList.toggle('hide', plan.prof !== 'ski');
+    $('planUndo').disabled = !planHist.length;
+  }
+  const planHist = [];
+  function planPush() { planHist.push(JSON.stringify(plan.wps)); if (planHist.length > 40) planHist.shift(); $('planUndo').disabled = false; }
+  function planTap(ll) {
+    if (planMenu) { planMenu.remove(); planMenu = null; return; }
+    planPush();
+    plan.wps.push({ lng: +ll.lng.toFixed(6), lat: +ll.lat.toFixed(6) });
+    planRoute();
+  }
+  function wpEl(i, n) {
+    const el = document.createElement('div');
+    el.className = 'wp' + (i === 0 ? ' s' : i === n - 1 && n > 1 ? ' e' : '');
+    el.textContent = i === 0 ? 'S' : i === n - 1 && n > 1 ? 'Z' : String(i);
+    return el;
+  }
+  let planMenu = null, dragT = 0;
+  function planMarkers() {
+    plan.markers.forEach((m) => m.remove()); plan.mids.forEach((m) => m.remove()); plan.markers = []; plan.mids = [];
+    const n = plan.wps.length;
+    plan.wps.forEach((w, i) => {
+      const el = wpEl(i, n);
+      const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([w.lng, w.lat]).addTo(map);
+      mk.on('dragstart', () => { dragT = Date.now(); planPush(); });
+      mk.on('drag', () => { dragT = Date.now(); planPreview(i, mk.getLngLat()); });
+      mk.on('dragend', () => { dragT = Date.now(); const p = mk.getLngLat(); plan.wps[i] = { ...plan.wps[i], lng: +p.lng.toFixed(6), lat: +p.lat.toFixed(6) }; planRoute(); });
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); if (Date.now() - dragT < 350) return; wpMenu(i); });
+      plan.markers.push(mk);
+    });
+    // Ziehpunkte in der Mitte jeder Etappe: ziehen fügt einen Zwischenpunkt ein
+    plan.legs.forEach((leg, i) => {
+      if (!leg || leg.pts.length < 2) return;
+      const cum = [0]; for (let k = 1; k < leg.pts.length; k++) cum.push(cum[k - 1] + dist(leg.pts[k - 1], leg.pts[k]));
+      const half = cum[cum.length - 1] / 2; let k = 0; while (k < cum.length - 1 && cum[k + 1] < half) k++;
+      const p = leg.pts[k];
+      if (cum[cum.length - 1] < 150) return;
+      const el = document.createElement('div'); el.className = 'wpm';
+      const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([p[0], p[1]]).addTo(map);
+      mk.on('dragstart', () => { dragT = Date.now(); planPush(); });
+      mk.on('drag', () => { dragT = Date.now(); planPreview(-1, mk.getLngLat(), i); });
+      mk.on('dragend', () => { dragT = Date.now(); const q = mk.getLngLat(); plan.wps.splice(i + 1, 0, { lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), line: plan.wps[i].line }); planRoute(); });
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); if (Date.now() - dragT < 350) return; toast('Zieh den Punkt, um die Route zu verschieben'); });
+      plan.mids.push(mk);
+    });
+  }
+  function planPreview(i, ll, mid) {
+    // beim Ziehen: gerade Hilfslinien zu den Nachbarn
+    const f = [];
+    const line = (a, b) => f.push({ type: 'Feature', properties: { m: 'l', col: '#2f86d6' }, geometry: { type: 'LineString', coordinates: [[a.lng, a.lat], [b.lng, b.lat]] } });
+    if (mid != null) { line(plan.wps[mid], ll); line(ll, plan.wps[mid + 1]); }
+    else { if (i > 0) line(plan.wps[i - 1], ll); if (i < plan.wps.length - 1) line(ll, plan.wps[i + 1]); }
+    const keep = planFeatures().filter((x, k) => {
+      const li = x.properties.leg;
+      return mid != null ? li !== mid : li !== i && li !== i - 1;
+    });
+    setSrc('plan', { type: 'FeatureCollection', features: [...keep, ...f] });
+  }
+  function wpMenu(i) {
+    if (planMenu) planMenu.remove();
+    const w = plan.wps[i], last = i === plan.wps.length - 1;
+    const html = `<div class="wpmenu"><b>${i === 0 ? 'Start' : last ? 'Ziel' : 'Punkt ' + i}</b>
+      ${!last ? `<button class="btn sm" data-a="line">${w.line ? 'Ab hier Wegen folgen' : 'Ab hier gerade Linie'}</button>` : ''}
+      <button class="btn sm" data-a="del">Punkt löschen</button></div>`;
+    planMenu = new maplibregl.Popup({ closeButton: false, offset: 18, maxWidth: '230px' }).setLngLat([w.lng, w.lat]).setHTML(html).addTo(map);
+    planMenu.getElement().querySelectorAll('[data-a]').forEach((b) => b.onclick = (ev) => {
+      ev.stopPropagation();
+      planPush();
+      if (b.dataset.a === 'del') plan.wps.splice(i, 1); else plan.wps[i].line = !w.line;
+      planMenu.remove(); planMenu = null; planRoute();
+    });
+  }
+  function planFeatures() {
+    const f = [];
+    plan.legs.forEach((leg, li) => {
+      if (!leg) return;
+      for (const p of leg.parts) {
+        const c = leg.pts.slice(p.i0, p.i1 + 1).map((q) => [q[0], q[1]]);
+        if (c.length > 1) f.push({ type: 'Feature', properties: { m: p.m, col: p.col || (leg.info.fail ? '#d6301f' : null), leg: li }, geometry: { type: 'LineString', coordinates: c } });
+      }
+    });
+    return f;
+  }
+  let planSeq = 0;
+  async function planRoute(quiet) {
+    const seq = ++planSeq, P = curProf(), wps = plan.wps;
+    planSaveDraft(); planUi();
+    const legs = [];
+    let pending = false;
+    for (let i = 0; i < wps.length - 1; i++) {
+      const k = legKey(wps[i], wps[i + 1], P, wps[i].line);
+      legs.push(legCache.get(k) || null);
+      if (!legCache.has(k)) pending = true;
+    }
+    plan.legs = legs; planMarkers(); setSrc('plan', { type: 'FeatureCollection', features: planFeatures() }); planStats();
+    if (!pending) return;
+    $('planStat').textContent = 'Route wird berechnet …';
+    const fails = new Set();
+    for (let i = 0; i < wps.length - 1; i++) {
+      if (seq !== planSeq) return;
+      const k = legKey(wps[i], wps[i + 1], P, wps[i].line);
+      if (!legCache.has(k)) {
+        let leg;
+        try { leg = await routeLeg(wps[i], wps[i + 1], P, wps[i].line); } catch (e) { console.warn(e); leg = null; }
+        if (!leg) continue;
+        if (!leg.info.fail) { legCache.set(k, leg); if (legCache.size > 120) legCache.delete(legCache.keys().next().value); }
+        else fails.add(leg.info.fail);
+        if (seq !== planSeq) return;
+        plan.legs[i] = leg;
+        setSrc('plan', { type: 'FeatureCollection', features: planFeatures() });
+      }
+    }
+    if (seq !== planSeq) return;
+    planMarkers(); planStats();
+    if (plan.fit) { plan.fit = false; planFit(); }
+    if (!quiet && fails.size) {
+      toast(fails.has('far') ? 'Abstand zu groß – setz Zwischenpunkte. Bis dahin gerade Linie.'
+        : fails.has('data') ? (navigator.onLine === false ? 'Hier sind keine Wegdaten gespeichert – gerade Linie. Speichere das Gebiet vorher offline.' : 'Wegdaten gerade nicht erreichbar – gerade Linie')
+        : P.ski ? 'Keine passende Piste gefunden – probier eine schwerere Stufe oder setz Zwischenpunkte' : 'Kein passender Weg gefunden – probier „Alpin“ oder setz Zwischenpunkte', 5000);
+    }
+  }
+  function planAll() {
+    const pts = [], seg = [];
+    let hours = 0, maxS = 0, fer = false, lifts = 0, maxDf = 0, lineM = 0, ok = true;
+    plan.legs.forEach((leg) => {
+      if (!leg) { ok = false; return; }
+      const off = pts.length ? pts.length - 1 : 0;
+      for (const p of leg.parts) seg.push([p.i0 + off, p.i1 + off, p.col || null, p.m]);
+      pts.push(...(pts.length ? leg.pts.slice(1) : leg.pts));
+      if (leg.info.hours != null) hours += leg.info.hours; else { const st2 = computeStats(leg.pts); hours += walkTime(st2.d, st2.up, st2.down); }
+      maxS = Math.max(maxS, leg.info.maxS); fer = fer || leg.info.fer; lifts += leg.info.lifts; maxDf = Math.max(maxDf, leg.info.maxDf);
+      if (leg.info.fail) lineM += 1;
+    });
+    return { pts, seg, hours, maxS, fer, lifts, maxDf, lineM, ok };
+  }
+  function gradeTxt(a, ski) {
+    if (a.lineM) return a.maxS || a.maxDf || a.fer ? (ski ? (a.maxDf ? DF_INFO[a.maxDf][0] : '–') : (a.maxS ? 'bis ' + T_INFO[a.maxS][0] : '–')) + ' + Luftlinie' : 'Luftlinie';
+    if (ski) return a.maxDf ? DF_INFO[a.maxDf][0] : '–';
+    const t = (a.maxS ? 'bis ' + T_INFO[a.maxS][0] : '') + (a.fer ? (a.maxS ? ' + ' : '') + 'Klettersteig' : '');
+    return t || (a.pts.length ? 'leicht' : '–');
+  }
+  function planStats() {
+    const n = plan.wps.length, P = curProf();
+    $('planHint').classList.toggle('hide', n >= 2);
+    $('planHint').textContent = n === 0 ? (P.ski ? 'Tippe auf die Karte: zuerst Start (z. B. eine Bergstation), dann dein Ziel.' : 'Tippe auf die Karte: zuerst den Start, dann das Ziel. Die Route folgt den Wegen.')
+      : 'Jetzt das Ziel antippen. Mehr Punkte = Zwischenziele.';
+    $('planMe').classList.toggle('hide', !(n === 0 && lastPos));
+    const a = planAll();
+    $('planStats').classList.toggle('hide', n < 2);
+    $('planCv').classList.toggle('hide', n < 2);
+    $('planSave').disabled = n < 2 || !a.ok;
+    $('planRev').disabled = $('planLoop').disabled = n < 2;
+    if (n < 2 || !a.pts.length) { $('planStat').textContent = n ? '1 Punkt gesetzt' : ''; drawPlanProfile(null); return; }
+    const s = computeStats(a.pts);
+    $('plDist').textContent = fmtDist(s.d);
+    $('plUp').textContent = fmtInt(s.up) + ' m'; $('plDown').textContent = fmtInt(s.down) + ' m';
+    $('plMax').textContent = s.max != null ? fmtInt(s.max) + ' m' : '–';
+    $('plTimeL').textContent = P.ski ? 'Zeit ca.' : 'Gehzeit';
+    $('plTime').textContent = fmtDur(P.ski ? a.hours : walkTime(s.d, s.up, s.down));
+    $('plGrade').textContent = gradeTxt(a, P.ski);
+    $('planStat').textContent = !a.ok ? 'Route wird berechnet …' : a.lineM ? 'Teils gerade Linie – kein passender Weg' : P.ski ? `${a.lifts} Lift${a.lifts === 1 ? '' : 'e'} · Abfahrt ${fmtInt(s.down)} Hm` : `${n} Punkte · ${PROF[plan.prof].n}`;
+    drawPlanProfile(a.pts, s);
+  }
+  function drawPlanProfile(pts, s) {
+    const cv = $('planCv'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !pts) return;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const es = pts.map((p) => p[2]).filter((v) => v != null); if (es.length < 2) return;
+    let lo = Math.min(...es), hi = Math.max(...es); const pad = Math.max(15, (hi - lo) * 0.1); lo -= pad; hi += pad;
+    const L = 36, T = 4, ph = H - T - 14, pw = W - L - 4, total = s.d || 1;
+    const X = (d) => L + d / total * pw, Y = (e) => T + (1 - (e - lo) / (hi - lo)) * ph;
+    g.fillStyle = '#93a1a8'; g.font = '10px system-ui'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillText(fmtInt(hi - pad), L - 4, Y(hi - pad)); g.fillText(fmtInt(lo + pad), L - 4, Y(lo + pad));
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(fmtDist(total), W - 20, H - 2);
+    const grd = g.createLinearGradient(0, T, 0, T + ph); grd.addColorStop(0, 'rgba(255,90,31,.5)'); grd.addColorStop(1, 'rgba(255,90,31,.03)');
+    g.beginPath(); let st = false, lx = L;
+    for (let i = 0; i < pts.length; i++) { if (pts[i][2] == null) continue; const x = X(s.cum[i]), y = Y(pts[i][2]); if (!st) { g.moveTo(x, T + ph); g.lineTo(x, y); st = true; } else g.lineTo(x, y); lx = x; }
+    g.lineTo(lx, T + ph); g.closePath(); g.fillStyle = grd; g.fill();
+    g.beginPath(); st = false;
+    for (let i = 0; i < pts.length; i++) { if (pts[i][2] == null) continue; const x = X(s.cum[i]), y = Y(pts[i][2]); st ? g.lineTo(x, y) : (g.moveTo(x, y), st = true); }
+    g.strokeStyle = ACC; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+  }
+  function planName() {
+    const nm = (p) => {
+      const o = nearestPoi(p.lng, p.lat, ['hut', 'whut', 'peak', 'stn'], 400);
+      return o && o.name ? o.name : '';
+    };
+    const a = nm(plan.wps[0]), b = nm(plan.wps[plan.wps.length - 1]);
+    if (a && b && a !== b) return `${a} – ${b}`;
+    if (b) return (plan.prof === 'ski' ? 'Skiroute ' : 'Route ') + b;
+    if (a) return 'Route ab ' + a;
+    return (plan.prof === 'ski' ? 'Skiroute ' : 'Meine Route ') + new Date().toLocaleDateString('de-DE');
+  }
+  function planSave() {
+    const a = planAll(); if (!a.ok || a.pts.length < 2) return;
+    let pts = a.pts, seg = a.seg;
+    if (pts.length > 4000) { const k = Math.ceil(pts.length / 4000); const idx = []; for (let i = 0; i < pts.length; i += k) idx.push(i); if (idx[idx.length - 1] !== pts.length - 1) idx.push(pts.length - 1);
+      const map2 = (i) => { let lo = 0; while (lo < idx.length - 1 && idx[lo + 1] <= i) lo++; return lo; };
+      seg = seg.map(([i0, i1, c, m]) => [map2(i0), map2(i1), c, m]).filter((x) => x[1] > x[0]); pts = idx.map((i) => pts[i]); }
+    const s = computeStats(pts), P = curProf();
+    const name = ($('planName').value || '').trim() || planName();
+    const old = plan.editId && tours().find((x) => x.id === plan.editId);
+    const t = { id: old ? old.id : Date.now().toString(36), name, pts, wpts: [], d: s.d, up: s.up, down: s.down, max: s.max,
+      plan: { wps: plan.wps, prof: plan.prof, maxD: plan.maxD }, kind: P.ski ? 'ski' : 'hike', grade: gradeTxt(a, P.ski),
+      seg: seg.filter((x) => x[2]).map((x) => [x[0], x[1], x[2]]), time: P.ski ? a.hours : null };
+    const all = old ? tours().map((x) => (x.id === t.id ? t : x)) : [t, ...tours()];
+    if (!ls.set('bk-tours', all)) { ls.set('bk-tours', all.slice(0, Math.max(1, all.length - 3))); toast('Speicher für Touren fast voll – älteste entfernt'); }
+    ls.set('bk-plan', null); planHist.length = 0;
+    plan.editId = null; plan.wps = []; plan.legs = [];
+    planClose();
+    showTour(t, true);
+    toast(`„${name}“ gespeichert – unter „Touren“ findest du sie wieder`, 3500);
+  }
+  document.querySelectorAll('#planSeg button').forEach((b) => b.onclick = () => {
+    plan.prof = b.dataset.p;
+    if (plan.prof === 'ski' && !skiOn) setSki(true);
+    planRoute();
+  });
+  document.querySelectorAll('#planSki button').forEach((b) => b.onclick = () => { plan.maxD = +b.dataset.d; planRoute(); });
+  $('planClose').onclick = () => planClose();
+  $('planUndo').onclick = () => { const s2 = planHist.pop(); if (s2 == null) return; plan.wps = JSON.parse(s2); planRoute(); };
+  $('planRev').onclick = () => { planPush(); const w = plan.wps.slice().reverse(); w.forEach((p, i) => { p.line = i < w.length - 1 ? !!w[i + 1].line : false; }); plan.wps = w.map((p) => ({ ...p })); planRoute(); };
+  $('planLoop').onclick = () => { if (plan.wps.length < 2) return; planPush(); plan.wps.push({ lng: plan.wps[0].lng, lat: plan.wps[0].lat }); planRoute(); };
+  $('planClear').onclick = () => { if (!plan.wps.length) return; planPush(); plan.wps = []; plan.editId = null; planRoute(); toast('Neu anfangen – „Rückgängig“ holt die Route zurück'); };
+  $('planMe').onclick = () => { if (!lastPos) return; planPush(); plan.wps.unshift({ lng: +lastPos.coords.longitude.toFixed(6), lat: +lastPos.coords.latitude.toFixed(6) }); planRoute(); };
+  $('planSave').onclick = () => {
+    $('planName').value = plan.editId ? ((tours().find((x) => x.id === plan.editId) || {}).name || planName()) : planName();
+    $('planBtns').classList.add('hide'); $('planNameRow').classList.remove('hide');
+  };
+  $('planOk').onclick = planSave;
+  $('planName').addEventListener('keydown', (e) => { if (e.key === 'Enter') planSave(); });
+  addEventListener('resize', () => { if (plan.on) planStats(); });
+  function routeTo(lng, lat) {
+    const wp = { lng: +lng.toFixed(6), lat: +lat.toFixed(6) };
+    if (popup) popup.remove();
+    if (lastPos) planOpen({ wps: [{ lng: +lastPos.coords.longitude.toFixed(6), lat: +lastPos.coords.latitude.toFixed(6) }, wp], prof: skiOn ? 'ski' : undefined });
+    else { planOpen({ wps: [wp], prof: skiOn ? 'ski' : undefined }); toast('Startpunkt gesetzt – jetzt das Ziel antippen'); }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-route]');
+    if (!b) return;
+    const [lng, lat] = b.dataset.route.split(',').map(Number);
+    routeTo(lng, lat);
+  });
+
+  // ---------- Training: Kletterhallen, Fels, Bouldern, Klettersteige, Eis & Drytooling ----------
+  const CLB_INFO = {
+    gym: ['Kletterhalle', '#6b3fa0', 'Bei jedem Wetter – ideal für Technik und Kraft.'],
+    wall: ['Kletterwand', '#6b3fa0', 'Künstliche Wand im Freien.'],
+    crag: ['Klettergarten / Fels', '#6b3fa0', 'Echter Fels – Helm auf, Absicherung vor Ort prüfen.'],
+    boulder: ['Bouldern', '#8e5cc4', 'Ohne Seil in Absprunghöhe – Crashpad mitnehmen.'],
+    ferrata: ['Klettersteig', '#7b1fa2', 'Gutes Training für Trittsicherheit und Ausdauer am Fels. Klettersteigset, Gurt und Helm nötig.'],
+    ice: ['Eisklettern', '#1f7fc4', 'Eisfall: nur bei stabiler Kälte. Eis kann brechen, oft Lawinengefahr im Zustieg – vorher Verhältnisse und Lawinenlage prüfen.'],
+    dry: ['Drytooling / Mixed', '#1f7fc4', 'Mit Eisgeräten am Fels – perfekt, um die Technik fürs Eis auch ohne Eis zu üben.'],
+  };
+  const tr = { list: [], f: 'all', r: ls.get('bk-train-r', 50), busy: false, at: null };
+  function trainFind(lng, lat) { let best = null, bd = 60; for (const o of tr.list) { const d = dist([lng, lat], [o.x, o.y]); if (d < bd) { bd = d; best = o; } } return best; }
+  function clbPopup(o) {
+    const ci = CLB_INFO[o.ct] || CLB_INFO.crag;
+    const rows = [];
+    if (o.g) rows.push(['Schwierigkeit', esc(o.g)]);
+    if (o.sc) rows.push(['Klettersteig', esc(o.sc)]);
+    if (o.rt) rows.push(['Routen', esc(o.rt)]);
+    if (o.len) rows.push(['Länge', esc(o.len) + (/^\d+$/.test(o.len) ? ' m' : '')]);
+    if (o.rk) rows.push(['Fels', esc({ limestone: 'Kalk', granite: 'Granit', gneiss: 'Gneis', sandstone: 'Sandstein', dolomite: 'Dolomit', conglomerate: 'Konglomerat', quartzite: 'Quarzit', porphyry: 'Porphyr', basalt: 'Basalt', slate: 'Schiefer' }[o.rk] || o.rk)]);
+    if (o.ori) rows.push(['Ausrichtung', esc(o.ori)]);
+    const kind = [o.bolt ? 'gebohrt (Sportklettern)' : '', o.tr ? 'Toprope möglich' : ''].filter(Boolean).join(', ');
+    if (kind) rows.push(['Art', kind]);
+    if (o.oh) rows.push(['Geöffnet', esc(o.oh.replace(/;/g, '; '))]);
+    if (o.fee === 'yes') rows.push(['Eintritt', 'kostenpflichtig']);
+    if (o.phone) rows.push(['Telefon', `<a href="tel:${esc(o.phone.replace(/[^+\d]/g, ''))}">${esc(o.phone)}</a>`]);
+    if (o.web) rows.push(['Web', `<a href="${esc(/^https?:/.test(o.web) ? o.web : 'https://' + o.web)}" target="_blank" rel="noopener">Webseite öffnen</a>`]);
+    const here = lastPos ? [lastPos.coords.longitude, lastPos.coords.latitude] : null;
+    showPopup([o.x, o.y], `<div class="tp"><b><i class="dotc" style="background:${ci[1]}"></i>${esc(o.name || ci[0])}</b><small>${ci[0]}${here ? ' · ' + fmtDist(dist(here, [o.x, o.y])) + ' von dir' : ''}</small>
+      ${rows.length ? `<table class="pt">${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}<small>${esc(ci[2])}</small></div>
+      <div class="row"><button class="btn sm pbtn" data-route="${o.x},${o.y}">${lastPos ? 'Route hierher' : 'Route ab hier'}</button></div><small class="src">Daten: OpenStreetMap – vor Ort immer selbst einschätzen</small>`);
+  }
+  async function trainSearch(force) {
+    const c = lastPos ? [lastPos.coords.longitude, lastPos.coords.latitude] : map.getCenter().toArray();
+    tr.at = c;
+    const cache = ls.get('bk-train', null);
+    if (!force && cache && cache.r >= tr.r && dist(cache.c, c) < 5000) { tr.list = cache.items; renderTrain(); return; }
+    if (navigator.onLine === false) {
+      tr.list = cache ? cache.items : [];
+      $('trainStat').textContent = cache ? `Offline – letzte Suche vom ${new Date(cache.t).toLocaleDateString('de-DE')}` : 'Offline – für die Suche brauchst du einmal Internet.';
+      renderTrain(); return;
+    }
+    if (tr.busy) return; tr.busy = true;
+    $('trainStat').textContent = 'Suche Trainingsorte …'; $('trainList').innerHTML = '';
+    const a = `(around:${tr.r * 1000},${c[1].toFixed(5)},${c[0].toFixed(5)})`;
+    const body = 'data=' + encodeURIComponent(`[out:json][timeout:90];(${CLB_Q(a)});out tags center qt;`);
+    let items = null;
+    await ovAcquire();
+    try {
+      for (const ep of OVERPASS) {
+        try {
+          const r = await netFetch(ep, null, 95000, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+          if (!r.ok) continue;
+          const j = await r.json(); items = [];
+          const seen = new Set();
+          for (const e of j.elements || []) {
+            const t = e.tags || {}, ct = clbCat(t); if (!ct) continue;
+            const x = e.lon != null ? e.lon : e.center && e.center.lon, y = e.lat != null ? e.lat : e.center && e.center.lat; if (x == null) continue;
+            const key = ct + (t.name || '') + (t.name ? '' : x.toFixed(3) + y.toFixed(3)); if (seen.has(key)) continue; seen.add(key);
+            const o = { k: 'clb', x: +x.toFixed(5), y: +y.toFixed(5), name: t.name || '', web: t.website || t['contact:website'] || t.url, oh: t.opening_hours, phone: t.phone || t['contact:phone'], ...clbPick(t) };
+            for (const kk of Object.keys(o)) if (o[kk] == null) delete o[kk];
+            items.push(o);
+          }
+          break;
+        } catch (e) { /* nächster Server */ }
+      }
+    } finally { ovRelease(); tr.busy = false; }
+    if (!items) { tr.list = cache ? cache.items : []; $('trainStat').textContent = 'Server gerade nicht erreichbar' + (cache ? ' – zeige die letzte Suche' : ''); renderTrain(true); return; }
+    tr.list = items; rebuildTrails();
+    ls.set('bk-train', { c, r: tr.r, t: Date.now(), items: items.slice(0, 600) });
+    renderTrain();
+  }
+  function renderTrain(keepStat) {
+    const c = tr.at || (map ? map.getCenter().toArray() : [0, 0]);
+    // dazu Orte aus geladenen/gespeicherten Wegdaten (offline)
+    const all = [...tr.list];
+    for (const j of osmTiles.values()) if (j) for (const p of j.pois) if (p.k === 'clb' && !all.some((o) => o.ct === p.ct && Math.abs(o.x - p.x) < 0.0005 && Math.abs(o.y - p.y) < 0.0005)) all.push(p);
+    const withD = all.map((o) => ({ ...o, d: dist(c, [o.x, o.y]), b: brgOf(c, [o.x, o.y]) })).filter((o) => o.d <= tr.r * 1000);
+    const cnt = (k) => withD.filter((o) => k === 'all' || o.ct === k || (k === 'ice' && o.ct === 'dry') || (k === 'gym' && o.ct === 'wall')).length;
+    document.querySelectorAll('#trainF button').forEach((b) => { const n = cnt(b.dataset.f); b.querySelector('i').textContent = n; b.classList.toggle('on', b.dataset.f === tr.f); b.classList.toggle('none', !n); });
+    document.querySelectorAll('#trainR button').forEach((b) => b.classList.toggle('on', +b.dataset.r === tr.r));
+    const list = withD.filter((o) => tr.f === 'all' || o.ct === tr.f || (tr.f === 'ice' && o.ct === 'dry') || (tr.f === 'gym' && o.ct === 'wall')).sort((a, b) => a.d - b.d).slice(0, 80);
+    if (!keepStat) $('trainStat').textContent = `${withD.length} Orte im Umkreis von ${tr.r} km ${lastPos ? 'um dich' : 'um die Kartenmitte'}`;
+    const dir = (b) => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(b / 45) % 8];
+    $('trainList').innerHTML = list.length ? list.map((o, i) => {
+      const ci = CLB_INFO[o.ct] || CLB_INFO.crag;
+      const det = [o.g, o.sc ? 'Klettersteig ' + o.sc : '', o.rt ? o.rt + ' Routen' : '', o.len && /^\d+$/.test(o.len) ? o.len + ' m' : ''].filter(Boolean).join(' · ');
+      return `<button class="item sk" data-ti="${i}"><span class="dotc" style="background:${ci[1]};width:12px;height:12px"></span><div class="t"><b>${esc(o.name || ci[0])}</b><span>${esc(ci[0])} · ${fmtDist(o.d)} ${dir(o.b)}${det ? ' · ' + esc(det) : ''}</span></div></button>`;
+    }).join('') : `<div class="empty">${tr.busy ? '' : tr.f === 'ice' ? 'Keine Eisfälle oder Drytooling-Spots eingetragen – probier einen größeren Umkreis.' : 'Hier ist nichts eingetragen – probier einen größeren Umkreis.'}</div>`;
+    $('trainList').querySelectorAll('[data-ti]').forEach((el) => el.onclick = () => {
+      const o = list[+el.dataset.ti]; setSheet(null);
+      map.flyTo({ center: [o.x, o.y], zoom: Math.max(map.getZoom(), 14), duration: 900 });
+      map.once('moveend', () => clbPopup(o));
+    });
+    $('trainTip').textContent = tr.f === 'ice' ? 'Tipp: Die Eisgeräte-Technik lernst du am sichersten in einem Kurs (Alpenverein oder Bergschule). Drytooling-Gärten sind gut zum Üben, wenn kein Eis da ist.'
+      : tr.f === 'ferrata' ? 'Tipp: Klettersteige trainieren Ausdauer, Trittsicherheit und Schwindelfreiheit fürs Bergsteigen. Fang mit A/B an.'
+      : tr.f === 'gym' ? 'Tipp: In der Halle kannst du regelmäßig Kraft und Technik trainieren – auch im Winter.' : 'Tipp: Für alpines Klettern hilft die Mischung: Halle für Kraft, Fels für Gefühl, Klettersteige für Ausdauer.';
+  }
+  document.querySelectorAll('#trainF button').forEach((b) => b.onclick = () => { tr.f = b.dataset.f; renderTrain(true); });
+  document.querySelectorAll('#trainR button').forEach((b) => b.onclick = () => { tr.r = +b.dataset.r; ls.set('bk-train-r', tr.r); trainSearch(false); });
+  $('bTrain').onclick = () => setSheet('sTrain');
+  $('trainRefresh').onclick = () => trainSearch(true);
+
   // ---------- Gipfel-Finder (Kamera oder 3D-Panorama) ----------
   // Liest Gipfel direkt aus den Kartenkacheln (geht offline, wenn das Gebiet gespeichert ist)
   const td = new TextDecoder();
-  function peaksFromTile(buf, tz, tx, ty) {
+  // Punkte direkt aus den Vektorkacheln lesen (Gipfel, Orte) – geht offline, wenn das Gebiet gespeichert ist
+  function mvtPoints(buf, tz, tx, ty, want) {
     const b = new Uint8Array(buf); let p = 0;
     const vi = () => { let r = 0, sh = 0, c; do { c = b[p++]; r += (c & 0x7f) * 2 ** sh; sh += 7; } while (c & 0x80 && p < b.length); return r; };
     const skip = (w) => { if (w === 0) vi(); else if (w === 1) p += 8; else if (w === 2) { const l = vi(); p += l; } else if (w === 5) p += 4; else p = b.length; };
@@ -1890,7 +3014,7 @@
       let name = '', extent = 4096; const keys = [], vals = [], feats = [];
       while (p < end) {
         const t = vi(), ff = t >> 3, ww = t & 7;
-        if (ff === 1 && ww === 2) { const l = vi(); name = td.decode(b.subarray(p, p + l)); p += l; if (name !== 'mountain_peak') { p = end; break; } }
+        if (ff === 1 && ww === 2) { const l = vi(); name = td.decode(b.subarray(p, p + l)); p += l; if (!want.includes(name)) { p = end; break; } }
         else if (ff === 2 && ww === 2) { const l = vi(); feats.push([p, p + l]); p += l; }
         else if (ff === 3 && ww === 2) { const l = vi(); keys.push(td.decode(b.subarray(p, p + l))); p += l; }
         else if (ff === 4 && ww === 2) {
@@ -1910,7 +3034,7 @@
         else if (ff === 5 && ww === 0) extent = vi();
         else skip(ww);
       }
-      if (name !== 'mountain_peak') { p = end; continue; }
+      if (!want.includes(name)) { p = end; continue; }
       for (const [s0, e0] of feats) {
         p = s0; const pr = {}; let g = null, type = 0;
         while (p < e0) {
@@ -1920,10 +3044,10 @@
           else if (ff === 4 && ww === 2) { const l = vi(), e = p + l; const cmd = vi(); if ((cmd & 7) === 1) g = [zig(vi()), zig(vi())]; p = e; }
           else skip(ww);
         }
-        if (type !== 1 || !g || !(pr.class === 'peak' || pr.class === 'volcano') || !pr.name || !pr.ele) continue;
+        if (type !== 1 || !g) continue;
         const n2 = 2 ** tz, lng = (tx + g[0] / extent) / n2 * 360 - 180;
         const lat = 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * (ty + g[1] / extent) / n2));
-        out.push({ name: pr['name:de'] || pr.name_de || pr.name, ele: +pr.ele, rank: pr.rank || 99, lng, lat });
+        out.push({ l: name, pr, lng, lat });
       }
       p = end;
     }
@@ -1934,8 +3058,19 @@
     const x = Math.cos(a[1] * r) * Math.sin(b[1] * r) - Math.sin(a[1] * r) * Math.cos(b[1] * r) * Math.cos((b[0] - a[0]) * r);
     return (Math.atan2(y, x) / r + 360) % 360;
   };
-  const AR_R = 32000;
-  async function computePeaks(lng, lat, onProgress) {
+  const AR_R = 32000, Rk = 2 * 6371000 / (1 - 0.13);
+  async function hiddenBy(lng, lat, it, eye, tol) {
+    // Sichtprüfung: liegt Gelände zwischen dir und dem Ziel? (nah genau, fern gröber)
+    const n = Math.min(36, Math.max(6, Math.round(it.d / 600)));
+    for (let i = 1; i < n; i++) {
+      const t = i / n, dd = it.d * t;
+      const e = await elevAt(lng + (it.lng - lng) * t, lat + (it.lat - lat) * t, dd > 6000 ? 9 : 11);
+      if (e == null) continue;
+      if (Math.atan2(e - eye - dd * dd / Rk, dd) > it.ang + tol) return true;
+    }
+    return false;
+  }
+  async function computeView(lng, lat, onProgress) {
     const z = 11, dLat = AR_R / 111320, dLng = AR_R / (111320 * Math.cos(lat * Math.PI / 180));
     const r = tileRange([lng - dLng, lat - dLat, lng + dLng, lat + dLat], z);
     const jobs = [];
@@ -1945,56 +3080,191 @@
       for (;;) {
         const j = jobs.shift(); if (!j) return;
         const buf = await loadTile('omt', z, j[0], j[1]);
-        if (buf && buf.byteLength) for (const pk of peaksFromTile(buf, z, j[0], j[1])) { const k = pk.name + pk.ele; if (!all.has(k)) all.set(k, pk); }
-        onProgress && onProgress(++done / (done + jobs.length));
+        if (buf && buf.byteLength) for (const f of mvtPoints(buf, z, j[0], j[1], ['mountain_peak', 'place'])) {
+          const pr = f.pr, nm = pr['name:de'] || pr.name_de || pr.name; if (!nm) continue;
+          if (f.l === 'mountain_peak') { if ((pr.class === 'peak' || pr.class === 'volcano') && pr.ele) all.set('p' + nm + pr.ele, { kind: 'peak', name: nm, ele: +pr.ele, rank: pr.rank || 99, lng: f.lng, lat: f.lat }); }
+          else if (['city', 'town', 'village'].includes(pr.class)) all.set('o' + nm, { kind: 'place', name: nm, cls: pr.class, rank: pr.class === 'city' ? 1 : pr.class === 'town' ? 3 : 6, lng: f.lng, lat: f.lat });
+        }
+        onProgress && onProgress(++done / (done + jobs.length) * 0.8);
       }
     }));
+    // Hütten aus den Wegdaten (gespeichert oder schon geladen)
+    const hr = tileRange([lng - dLng * 0.45, lat - dLat * 0.45, lng + dLng * 0.45, lat + dLat * 0.45], OZ);
+    for (let x = hr.x0; x <= hr.x1; x++) for (let y = hr.y0; y <= hr.y1; y++) {
+      const j = osmTiles.get(x + '/' + y) || await getOsmTile(x, y, { cacheOnly: true });
+      if (j) for (const p of j.pois) if ((p.k === 'hut' || p.k === 'whut') && p.name) all.set('h' + p.name, { kind: 'hut', name: p.name, ele: parseFloat(p.ele) || null, rank: p.k === 'hut' ? 5 : 8, lng: p.x, lat: p.y, wh: p.k === 'whut' });
+    }
     const eyeGround = await elevAt(lng, lat);
     const eye = (eyeGround != null ? eyeGround : 1000) + 2;
-    const Rk = 2 * 6371000 / (1 - 0.13);
     const list = [];
-    for (const pk of all.values()) {
-      const d = dist([lng, lat], [pk.lng, pk.lat]);
-      if (d < 250 || d > AR_R) continue;
-      const ang = Math.atan2(pk.ele - eye - d * d / Rk, d);
-      list.push({ ...pk, d, ang, brg: brgOf([lng, lat], [pk.lng, pk.lat]) });
+    for (const it of all.values()) {
+      const d = dist([lng, lat], [it.lng, it.lat]);
+      if (d < (it.kind === 'peak' ? 250 : 120) || d > (it.kind === 'peak' ? AR_R : it.kind === 'hut' ? 15000 : 22000)) continue;
+      if (it.kind !== 'peak') { const g = await elevAt(it.lng, it.lat); if (g == null) continue; it.ele = it.ele || g; it.te = g + (it.kind === 'hut' ? 6 : 15); } else it.te = it.ele;
+      list.push({ ...it, d, ang: Math.atan2(it.te - eye - d * d / Rk, d), brg: brgOf([lng, lat], [it.lng, it.lat]) });
     }
-    // Sichtprüfung: liegt Gelände zwischen dir und dem Gipfel? (nah genau, fern gröber)
-    list.sort((a, b) => (a.rank - b.rank) || (a.d - b.d));
-    const cand = list.slice(0, 220).sort((a, b) => a.d - b.d);
-    const vis = [];
-    for (const pk of cand) {
-      const n = Math.min(36, Math.max(8, Math.round(pk.d / 600)));
-      let hidden = false;
-      for (let i = 1; i < n; i++) {
-        const t = i / n, dd = pk.d * t;
-        const e = await elevAt(lng + (pk.lng - lng) * t, lat + (pk.lat - lat) * t, dd > 6000 ? 9 : 11);
-        if (e == null) continue;
-        if (Math.atan2(e - eye - dd * dd / Rk, dd) > pk.ang + 0.004) { hidden = true; break; }
-      }
-      if (!hidden) vis.push(pk);
+    const peaks = list.filter((i) => i.kind === 'peak').sort((a, b) => (a.rank - b.rank) || (a.d - b.d)).slice(0, 220);
+    const huts = list.filter((i) => i.kind === 'hut').sort((a, b) => a.d - b.d).slice(0, 30);
+    const places = list.filter((i) => i.kind === 'place').sort((a, b) => (a.rank - b.rank) || (a.d - b.d)).slice(0, 30);
+    const cand = [...peaks, ...huts, ...places].sort((a, b) => a.d - b.d);
+    const vis = []; let k = 0;
+    for (const it of cand) {
+      if (!(await hiddenBy(lng, lat, it, eye, it.kind === 'peak' ? 0.004 : 0.002))) vis.push(it);
+      if (++k % 20 === 0 && onProgress) onProgress(0.8 + 0.2 * k / cand.length);
     }
-    return { eye, peaks: vis };
+    return { eye, items: vis };
+  }
+  // Deine Tour im Kamerabild: Punkte bis 4 km, mit Sichtprüfung
+  async function computeRouteView(lng, lat, eye) {
+    const t = activeTour; if (!t || !t.pts || t.pts.length < 2) return null;
+    const pts = t.pts, R = 4000, raw = [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const da = dist([lng, lat], a), db = dist([lng, lat], b);
+      if (da > R && db > R) continue;
+      const seg = dist(a, b), n = Math.max(1, Math.ceil(seg / 25));
+      for (let k = 0; k < n; k++) { const f = k / n; raw.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] != null && b[2] != null ? a[2] + (b[2] - a[2]) * f : null, i]); }
+    }
+    let step = Math.ceil(raw.length / 450) || 1;
+    const out = [];
+    for (let i = 0; i < raw.length; i += step) {
+      const [x, y, e0, idx] = raw[i];
+      const d = dist([lng, lat], [x, y]); if (d < 35) { out.push({ near: true, d }); continue; }
+      const g = e0 != null ? e0 : await elevAt(x, y); if (g == null) { out.push(null); continue; }
+      const it = { lng: x, lat: y, d, ang: Math.atan2(g + 0.5 - eye - d * d / Rk, d), brg: brgOf([lng, lat], [x, y]), idx };
+      it.vis = d < 60 || !(await hiddenBy(lng, lat, it, eye, 0.003));
+      out.push(it);
+    }
+    // Nur der Teil vor dir: ab dem nächstgelegenen Punkt der Route
+    let ni = 0; for (let i = 0; i < out.length; i++) if (out[i] && out[i].d < out[ni].d) ni = i;
+    const ahead = out.slice(ni).map((it) => (it && !it.near ? it : null));
+    const end = pts[pts.length - 1], dEnd = dist([lng, lat], end);
+    let goal = null;
+    if (dEnd > 60 && dEnd < 30000) {
+      const g = end[2] != null ? end[2] : await elevAt(end[0], end[1]);
+      if (g != null) { goal = { kind: 'goal', name: t.name, lng: end[0], lat: end[1], d: dEnd, ele: g, ang: Math.atan2(g + 2 - eye - dEnd * dEnd / Rk, dEnd), brg: brgOf([lng, lat], end), rank: 0 }; goal.hid = await hiddenBy(lng, lat, goal, eye, 0.003); }
+    }
+    return { pts: ahead, goal };
+  }
+  // Wo bin ich? Weg unter dir, nächste Hütte, nächster Ort
+  function whereInfo(lng, lat, items) {
+    let tr = null, bd = 40;
+    const q = 0.0007;
+    for (const j of osmTiles.values()) {
+      if (!j) continue;
+      const scan = (arr, kind) => {
+        for (const w of arr) {
+          const c = w.c;
+          for (let i = 1; i < c.length; i++) {
+            const a = c[i - 1], b = c[i];
+            if (Math.min(a[0], b[0]) - q > lng || Math.max(a[0], b[0]) + q < lng || Math.min(a[1], b[1]) - q > lat || Math.max(a[1], b[1]) + q < lat) continue;
+            const d = segDist([lng, lat], a, b); if (d < bd) { bd = d; tr = { kind, w }; }
+          }
+        }
+      };
+      scan(j.ways, 'p'); scan(j.net || [], 'n');
+    }
+    let hut = null;
+    for (const j of osmTiles.values()) if (j) for (const p of j.pois) {
+      if ((p.k !== 'hut' && p.k !== 'whut') || !p.name) continue;
+      const d = dist([lng, lat], [p.x, p.y]); if (d > 40 && (!hut || d < hut.d)) hut = { name: p.name, d, brg: brgOf([lng, lat], [p.x, p.y]) };
+    }
+    let place = null;
+    for (const it of items || []) if (it.kind === 'place' && (!place || it.d < place.d)) place = it;
+    return { tr, hut, place };
   }
 
-  const ar = { open: false, mode: 'cam', stream: null, peaks: [], eye: 0, pos: null, raf: 0, off: ls.get('bk-ar-off', 0), sH: null, sP: null, labels: [], panoBrg: null, saved: null };
+  const ar = { open: false, mode: 'cam', stream: null, items: [], eye: 0, pos: null, viewPos: null, raf: 0, off: ls.get('bk-ar-off', 0), sH: null, sP: null, labels: [], panoBrg: null, saved: null,
+    route: null, where: null, busy: false, miniB: null, miniC: null };
   const VFOV = 63.5;
   const PANO_HIDE = ['contour', 'contour-label', 'trail-case', 'trail', 'trail-alpine', 'ferrata', 'trail-warn', 'trail-ref', 'path-halo', 'path', 'track', 'path-name',
-    'road-case', 'road', 'road-name', 'rail', 'aerialway', 'aerialway-dots', 'aerial-name', 'building', 'regions-line', 'border4', 'huts', 'shelter', 'springs', 'sos-pts', 'water-poi', 'saddle']; // Hochkant-Sichtfeld der iPhone-Hauptkamera (lange Seite)
+    'road-case', 'road', 'road-name', 'rail', 'aerialway', 'aerialway-dots', 'aerial-name', 'building', 'regions-line', 'border4', 'huts', 'shelter', 'springs', 'sos-pts', 'water-poi', 'saddle', 'place',
+    'trk', 'trk-case', 'trk-pts', 'trk-wpt', 'spur', 'spur-pts', 'ski-case', 'ski-piste', 'ski-route', 'ski-tour', 'ski-sled', 'ski-nordic', 'ski-hike', 'ski-ref', 'ski-name', 'ski-areaname', 'ski-stn', 'ski-lift-name', 'ski-lift-arrow', 'ski-area'];
+  function arCounts(items) {
+    const n = (k) => items.filter((i) => i.kind === k).length;
+    const parts = [[n('peak'), 'Gipfel', 'Gipfel'], [n('hut'), 'Hütte', 'Hütten'], [n('place'), 'Ort', 'Orte']].filter((p) => p[0]).map((p) => `${p[0]} ${p[0] === 1 ? p[1] : p[2]}`);
+    return parts.length ? parts.join(' · ') + ' sichtbar' : 'Nichts Bekanntes in Sicht';
+  }
+  async function arRefresh(first) {
+    if (ar.busy) return; ar.busy = true;
+    const p = ar.pos.slice();
+    try {
+      const res = await computeView(p[0], p[1], first ? (f) => { $('arStat').textContent = `Umgebung wird berechnet … ${Math.round(f * 100)} %`; } : null);
+      if (!ar.open) return;
+      ar.items = res.items; ar.eye = res.eye; ar.viewPos = p;
+      ar.route = await computeRouteView(p[0], p[1], res.eye);
+      ar.where = whereInfo(p[0], p[1], res.items);
+      if (!ar.open) return;
+      $('arStat').textContent = `${arCounts(res.items)} · du bist auf ${fmtInt(res.eye - 2)} m`;
+      arWhereUi();
+    } finally { ar.busy = false; }
+  }
+  function arWhereUi() {
+    const w = ar.where; if (!w) return;
+    let l1 = 'Abseits der Wege';
+    if (w.tr) {
+      const x = w.tr.w;
+      if (w.tr.kind === 'p') l1 = [x.r ? 'Weg ' + x.r : '', x.n || (x.f ? 'Klettersteig' : 'Wanderweg')].filter(Boolean).join(' · ') + (x.s ? ` · ${T_INFO[x.s][0]}` : '');
+      else l1 = (x.n || ['', 'Fußweg', 'Forstweg', 'Treppe', 'Reitweg', 'Radweg', 'Fußgängerzone', 'Wohnstraße', 'Straße', 'Straße', 'Zufahrt', 'Straße', 'Straße', 'Straße', 'Hauptstraße'][x.h]);
+    }
+    $('arW1').innerHTML = `<b>Du bist hier:</b> ${esc(l1)}`;
+    $('arW2').innerHTML = w.hut ? `<i class="arr" data-b="${w.hut.brg.toFixed(1)}">↑</i>${esc(w.hut.name)} · ${fmtDist(w.hut.d)}` : (w.place ? `<i class="arr" data-b="${w.place.brg.toFixed(1)}">↑</i>${esc(w.place.name)} · ${fmtDist(w.place.d)}` : '');
+    let l3 = '';
+    if (activeTour && ar.route) {
+      if (nav && navAlong != null && prof) l3 = `Tour: ${fmtDist(navAlong)} von ${fmtDist(prof.d)}`;
+      else if (ar.route.goal) l3 = `<i class="arr" data-b="${ar.route.goal.brg.toFixed(1)}">↑</i>Tour-Ziel · ${fmtDist(ar.route.goal.d)}`;
+    }
+    $('arW3').innerHTML = l3;
+    $('arW3').classList.toggle('hide', !l3);
+  }
+  function arPosUpdate(p) {
+    if (!ar.open) return;
+    const ll = [p.coords.longitude, p.coords.latitude];
+    if (!ar.pos || dist(ar.pos, ll) > 15) ar.pos = ll;
+    if (ar.viewPos && dist(ar.viewPos, ll) > 150 && !ar.busy) arRefresh(false);
+  }
+  // Mini-Karte im Kamerabild: zeigt, wo du bist (Blickrichtung immer oben)
+  function miniEnsure() {
+    if (mini) { mini.resize(); return; }
+    try {
+      mini = new maplibregl.Map({ container: 'arMiniMap', style: addRuntimeSources(buildStyle()), center: ar.pos, zoom: 14.4, bearing: 0, interactive: false, attributionControl: false,
+        fadeDuration: 0, maxPitch: 0, canvasContextAttributes: { antialias: true } });
+    } catch (e) { mini = null; $('arMini').classList.add('hide'); return; }
+    mini.on('styleimagemissing', () => addIcons(mini));
+    mini.on('load', () => {
+      addIcons(mini);
+      for (const [id, d] of Object.entries(srcData)) if (mini.getSource(id)) mini.getSource(id).setData(d);
+      miniSync();
+    });
+  }
+  function miniSync() {
+    if (!mini || !mini.isStyleLoaded()) return;
+    const vis = (l, v) => { if (mini.getLayer(l)) mini.setLayoutProperty(l, 'visibility', v ? 'visible' : 'none'); };
+    SKI_LAYERS.forEach((l) => vis(l, skiOn)); SKI_HIDE.forEach((l) => vis(l, !skiOn));
+    ['me', 'me-cone', 'me-acc', 'me-acc-line', 'regions-line', 'contour-label', 'cursor'].forEach((l) => vis(l, false));
+  }
+  $('arMini').onclick = () => {
+    const big = !$('arMini').classList.contains('big');
+    $('arMini').classList.toggle('big', big); $('ar').classList.toggle('minibig', big);
+    if (mini) { mini.resize(); mini.jumpTo({ zoom: big ? 15 : 14.4 }); }
+    ar.miniB = null;
+  };
+
   async function arOpen() {
     if (!map) return;
     const p = lastPos ? [lastPos.coords.longitude, lastPos.coords.latitude] : map.getCenter().toArray();
-    ar.pos = p; ar.open = true;
+    ar.pos = p; ar.open = true; ar.items = []; ar.route = null; ar.where = null; ar.miniB = null;
     $('ar').classList.remove('hide'); document.body.classList.add('ar-on');
-    $('arStat').textContent = lastPos ? 'Gipfel werden berechnet …' : 'Ohne GPS: Blick von der Kartenmitte';
+    $('arStat').textContent = lastPos ? 'Umgebung wird berechnet …' : 'Ohne GPS: Blick von der Kartenmitte';
+    $('arW1').innerHTML = '<b>Du bist hier:</b> …'; $('arW2').innerHTML = ''; $('arW3').classList.add('hide');
+    $('arHint').classList.remove('fade'); clearTimeout(ar.hintT); ar.hintT = setTimeout(() => $('arHint').classList.add('fade'), 6000);
     startCompass();
     if (watchId == null && 'geolocation' in navigator) { follow = false; gpsStart(); locBtn(); }
     const camOk = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     await arMode(camOk && ar.mode === 'cam' ? 'cam' : 'pano');
-    const res = await computePeaks(p[0], p[1], (f) => { $('arStat').textContent = `Gipfel werden berechnet … ${Math.round(f * 100)} %`; });
+    miniEnsure(); miniSync();
+    await arRefresh(true);
     if (!ar.open) return;
-    ar.peaks = res.peaks; ar.eye = res.eye;
-    $('arStat').textContent = `${res.peaks.length} Gipfel sichtbar · Standort auf ${fmtInt(res.eye - 2)} m`;
     if (ar.mode === 'pano') arPanoCamera();
     arLoop();
   }
@@ -2016,6 +3286,7 @@
       if (ori.h != null) ar.panoBrg = ori.h; else if (ar.panoBrg == null) ar.panoBrg = map.getBearing();
       arPanoCamera();
     }
+    ar.miniB = null;
   }
   function arStopCam() { if (ar.stream) { ar.stream.getTracks().forEach((t) => t.stop()); ar.stream = null; } $('arCam').srcObject = null; }
   function arPanoCamera() {
@@ -2029,7 +3300,6 @@
       ar.hidden = PANO_HIDE.filter((l) => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
       ar.hidden.forEach((l) => map.setLayoutProperty(l, 'visibility', 'none'));
     }
-    // Kamera auf Augenhöhe an deinem Standort, Blick Richtung Horizont
     try {
       const c = map.calculateCameraOptionsFromCameraLngLatAltRotation(new maplibregl.LngLat(ar.pos[0], ar.pos[1]), (ar.eye || 1500) + 60, ar.panoBrg, 84);
       map.jumpTo({ center: c.center, zoom: c.zoom, pitch: c.pitch, bearing: c.bearing, elevation: c.elevation });
@@ -2052,6 +3322,8 @@
     arStopCam(); arPanoEnd();
     $('ar').classList.add('hide'); document.body.classList.remove('ar-on');
     $('arLabels').innerHTML = ''; ar.labels = [];
+    $('arMini').classList.remove('big'); $('ar').classList.remove('minibig');
+    const cv = $('arRoute'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
   }
   const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
   function arLoop() {
@@ -2061,53 +3333,108 @@
       ar.raf = requestAnimationFrame(frame);
       const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
       const pts = [];
+      let head, proj;
       if (ar.mode === 'cam') {
         if (ori.h == null || ori.beta == null) { $('arHead').textContent = 'Kompass …'; return; }
-        // sanft glätten
         const h = ori.h + ar.off, pitch = ori.beta - 90;
         ar.sH = ar.sH == null ? h : (ar.sH + angDiff(h, ar.sH) * 0.18 + 360) % 360;
         ar.sP = ar.sP == null ? pitch : ar.sP + (pitch - ar.sP) * 0.18;
         const v = $('arCam'), vw = v.videoWidth || 1080, vh = v.videoHeight || 1920;
         const vertLong = Math.max(vw, vh), sc = Math.max(W / Math.min(vw, vh), H / vertLong);
         const f = (vertLong * sc / 2) / Math.tan(VFOV / 2 * Math.PI / 180);
-        for (const pk of ar.peaks) {
-          const db = angDiff(pk.brg, ar.sH);
-          if (Math.abs(db) > 50) continue;
-          const x = cx + f * Math.tan(db * Math.PI / 180), y = cy - f * Math.tan(pk.ang - ar.sP * Math.PI / 180);
-          if (x < -60 || x > W + 60) continue;
-          pts.push({ pk, x, y });
-        }
-        $('arHead').textContent = compassTxt(ar.sH);
+        proj = (it) => {
+          const db = angDiff(it.brg, ar.sH);
+          if (Math.abs(db) > 70) return null;
+          return [cx + f * Math.tan(db * Math.PI / 180), cy - f * Math.tan(it.ang - ar.sP * Math.PI / 180)];
+        };
+        head = ar.sH;
       } else {
-        for (const pk of ar.peaks) {
-          const db = angDiff(pk.brg, map.getBearing());
-          if (Math.abs(db) > 70) continue;
-          const sp = map.project([pk.lng, pk.lat]);
-          if (sp.x < -60 || sp.x > W + 60 || sp.y < -40 || sp.y > H) continue;
-          pts.push({ pk, x: sp.x, y: sp.y });
-        }
-        $('arHead').textContent = compassTxt(map.getBearing());
+        // gleiche Rechnung wie bei der Kamera, nur mit der 3D-Kamera der Karte (sitzt 58 m über Augenhöhe)
+        const mb = map.getBearing(), pit = (map.getPitch() - 90) * Math.PI / 180;
+        const fovV = map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.87, f = (H / 2) / Math.tan(fovV / 2 * Math.PI / 180);
+        proj = (it) => {
+          const db = angDiff(it.brg, mb); if (Math.abs(db) > 70) return null;
+          const a = Math.atan2(Math.tan(it.ang) * it.d - 58, it.d);
+          return [cx + f * Math.tan(db * Math.PI / 180), cy - f * Math.tan(a - pit)];
+        };
+        head = mb;
       }
+      const items = ar.route && ar.route.goal ? [ar.route.goal, ...ar.items] : ar.items;
+      for (const it of items) {
+        const q = proj(it); if (!q) continue;
+        if (q[0] < -60 || q[0] > W + 60 || (ar.mode === 'pano' && (q[1] < -40 || q[1] > H))) continue;
+        pts.push({ pk: it, x: q[0], y: q[1] });
+      }
+      $('arHead').textContent = compassTxt(head);
       arDraw(pts);
+      arDrawRoute(proj, W, H);
+      // Pfeile im Infofeld drehen sich mit dir
+      document.querySelectorAll('#arWhere .arr').forEach((el) => { el.style.transform = `rotate(${angDiff(+el.dataset.b, head).toFixed(0)}deg)`; });
+      // Mini-Karte mitdrehen
+      if (mini && ar.pos && (ar.miniB == null || Math.abs(angDiff(head, ar.miniB)) > 0.8 || ar.miniC !== ar.pos)) {
+        ar.miniB = head; ar.miniC = ar.pos;
+        mini.jumpTo({ center: ar.pos, bearing: head });
+      }
     };
     frame();
   }
+  function arDrawRoute(proj, W, H) {
+    const cv = $('arRoute'), dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const dir = $('arDir');
+    if (!ar.route) { dir.classList.add('hide'); return; }
+    const vis = [], hid = [];
+    let onScreen = 0, prev = null, prevQ = null;
+    for (const it of ar.route.pts) {
+      const q = it ? proj(it) : null;
+      if (q && prev && prevQ && Math.abs(q[0] - prevQ[0]) < W && Math.abs(q[1] - prevQ[1]) < H) {
+        (it.vis && prev.vis ? vis : hid).push([prevQ, q]);
+        if (q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H) onScreen++;
+      }
+      prev = it; prevQ = q;
+    }
+    const stroke = (segs, w, col, dash) => { if (!segs.length) return; g.beginPath(); for (const [a, b] of segs) { g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.setLineDash(dash || []); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    stroke(hid, 2.5, 'rgba(255,255,255,.55)', [3, 7]);
+    stroke(vis, 14, 'rgba(255,90,31,.28)');
+    stroke(vis, 7, 'rgba(255,255,255,.9)');
+    stroke(vis, 4.5, '#ff5a1f');
+    g.setLineDash([]);
+    // Route nicht im Bild? Pfeil zeigt, wohin du dich drehen musst
+    if (!onScreen) {
+      const near = ar.route.pts.find((it) => it && it.d > 60);
+      if (near) {
+        const db = angDiff(near.brg, ar.mode === 'cam' ? ar.sH : map.getBearing());
+        dir.classList.remove('hide'); dir.classList.toggle('l', db < 0);
+        dir.textContent = db < 0 ? `‹ Deine Route links (${Math.round(-db)}°)` : `Deine Route rechts (${Math.round(db)}°) ›`;
+        return;
+      }
+    }
+    dir.classList.add('hide');
+  }
   function compassTxt(b) { const n = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((b % 360) + 360) % 360 / 45) % 8]; return `${n} ${Math.round(((b % 360) + 360) % 360)}°`; }
+  const KIND_TXT = { peak: '', hut: 'Hütte', place: 'Ort', goal: 'Ziel' };
   function arDraw(pts) {
-    // Wichtige und nahe Gipfel zuerst, Überlappungen nach oben stapeln
-    pts.sort((a, b) => (a.pk.rank - b.pk.rank) || (a.pk.d - b.pk.d));
+    // Ziel zuerst, dann Hütten in der Nähe, wichtige und nahe Gipfel, dann Orte
+    const pri = (q) => q.pk.kind === 'goal' ? -1000 : q.pk.kind === 'hut' ? (q.pk.d < 5000 ? -100 : 50) + q.pk.d / 1000 : q.pk.kind === 'place' ? 60 + q.pk.rank * 3 + q.pk.d / 2000 : q.pk.rank + q.pk.d / 4000;
+    pts.sort((a, b) => pri(a) - pri(b));
     const placed = [], box = $('arLabels'), minTop = $('arTop').getBoundingClientRect().bottom + 6;
+    const maxY = $('arBottom').getBoundingClientRect().top - 8;
     while (ar.labels.length < pts.length) { const el = document.createElement('div'); el.className = 'arl'; el.innerHTML = '<div class="arc"><b></b><span></span></div><i></i>'; box.appendChild(el); ar.labels.push(el); }
     let i = 0;
-    for (const q of pts.slice(0, 14)) {
-      const el = ar.labels[i];
-      const sub = `${fmtInt(q.pk.ele)} m · ${(q.pk.d / 1000).toLocaleString('de-DE', { maximumFractionDigits: q.pk.d < 10000 ? 1 : 0 })} km`;
-      if (el.dataset.k !== q.pk.name) { el.querySelector('b').textContent = q.pk.name; el.dataset.w = ''; el.dataset.k = q.pk.name; }
+    for (const q of pts.slice(0, 18)) {
+      if (q.y > maxY + 40 && q.pk.kind !== 'goal') continue;
+      const el = ar.labels[i], it = q.pk;
+      const dTxt = (it.d / 1000).toLocaleString('de-DE', { maximumFractionDigits: it.d < 10000 ? 1 : 0 }) + ' km';
+      const sub = it.kind === 'peak' ? `${fmtInt(it.ele)} m · ${dTxt}` : it.kind === 'goal' ? `${it.hid ? 'hinter dem Hang · ' : ''}${dTxt}` : `${KIND_TXT[it.kind]} · ${dTxt}`;
+      const key = it.kind + it.name;
+      if (el.dataset.k !== key) { el.querySelector('b').textContent = it.kind === 'goal' ? 'Ziel: ' + it.name : it.name; el.dataset.w = ''; el.dataset.k = key; el.className = 'arl ' + it.kind; }
       el.querySelector('span').textContent = sub;
       el.style.display = 'block';
       if (!el.dataset.w) el.dataset.w = el.querySelector('.arc').offsetWidth || 120;
       const w = +el.dataset.w;
-      let top = q.y - 74;
+      let top = Math.min(q.y, maxY) - 74;
       for (let tries = 0; tries < 6; tries++) {
         const hit = placed.find((r2) => Math.abs(r2.x - q.x) < (r2.w + w) / 2 + 6 && Math.abs(r2.top - top) < 50);
         if (!hit) break; top = hit.top - 52;
@@ -2115,7 +3442,10 @@
       if (top < minTop) { el.style.display = 'none'; continue; }
       placed.push({ x: q.x, top, w });
       el.style.transform = `translate(${q.x.toFixed(1)}px, ${top.toFixed(1)}px)`;
-      el.querySelector('i').style.height = Math.max(8, q.y - top - 40) + 'px';
+      // Schild am Rand ins Bild schieben, der Strich bleibt am Gipfel
+      const W2 = innerWidth, off = Math.max(6, Math.min(W2 - 6 - w, q.x - w / 2)) - q.x;
+      el.firstChild.style.left = off.toFixed(1) + 'px';
+      el.querySelector('i').style.height = Math.max(8, Math.min(q.y, maxY + 30) - top - 40) + 'px';
       i++;
     }
     for (; i < ar.labels.length; i++) ar.labels[i].style.display = 'none';
@@ -2147,6 +3477,6 @@
     const prof = $('profile');
     new ResizeObserver(() => drawProfile(-1)).observe(prof);
   }, 0));
-  window.__bk = { elevAt, countRegion, computePeaks, ar, arOpen, arMode, arClose, setSat, get map() { return map; } };
+  window.__bk = { elevAt, countRegion, computeView, ori, ar, arOpen, arMode, arClose, setSat, setSki, plan, planOpen, planTap, planClose, planAll, routeLeg, ensureGraph, osmTiles, get G() { return G; }, get map() { return map; } };
   start();
 })();
